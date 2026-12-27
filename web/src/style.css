@@ -30,7 +30,10 @@ ul {
   margin: 0;
 }
 h1 {
+  font-family: 'Roboto Mono Variable', ui-monospace, monospace;
   font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 h2 {
   font-size: 24px;
@@ -85,9 +88,13 @@ button:hover {
   gap: 10px;
   padding: 18px 16px 12px;
 }
-#count {
+#count,
+#saved {
   color: var(--quiet);
   font-size: 13px;
+}
+#saved {
+  margin-top: -6px;
 }
 #list {
   flex: 1;
@@ -103,6 +110,12 @@ button:hover {
   border-radius: 12px;
   color: inherit;
   text-decoration: none;
+}
+#list .group {
+  padding: 16px 10px 4px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
 }
 #list a:hover {
   background: var(--page);
@@ -248,35 +261,121 @@ main {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+#menu,
+#scrim {
+  display: none;
+}
 #message {
   position: absolute;
   inset: 45% 20px auto;
   text-align: center;
 }
 @media (max-width: 760px) {
+  /* On a phone the player has the whole screen, and the list is in a menu that slides in from the left. */
   body {
-    grid-template: minmax(0, 1fr) 38dvh / minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    overflow: hidden;
   }
   main {
     grid-row: 1;
+    grid-column: 1;
+  }
+  #menu {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    padding: 0;
+  }
+  #title {
+    flex: 1;
   }
   #library {
-    border: 0;
-    border-top: 1px solid var(--line);
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: min(86vw, 360px);
+    border-right: 1px solid var(--line);
+    box-shadow: var(--soft);
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s 0.25s;
+  }
+  body.menu #library {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.25s ease;
+  }
+  #scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: rgb(23 32 43 / 35%);
   }
   #library header {
     grid-template-columns: 1fr 1fr;
-    padding: 12px;
+    padding: 16px 12px 10px;
   }
   #library header > * {
     min-width: 0;
   }
-  h1,
-  #count {
-    display: none;
+  #library h1,
+  #search,
+  #count,
+  #saved,
+  #day {
+    grid-column: 1 / -1;
+  }
+  /* Level and muscle side by side, the longer day names below them. */
+  #day,
+  #count,
+  #saved {
+    order: 1;
+  }
+  /* Safari zooms into fields with smaller text. */
+  input,
+  select {
+    font-size: 16px;
+  }
+  #transport {
+    gap: 4px;
+    padding: 6px;
+  }
+  #previous,
+  #next {
+    width: 40px;
+    padding: 0;
+    flex: none;
+  }
+  #speed {
+    flex: none;
+    width: 76px;
+    padding: 0 26px 0 12px;
+    background-position: right 10px center;
+  }
+  #time {
+    margin: 0 4px;
+    min-width: 40px;
   }
   h2 {
     font-size: 19px;
+  }
+  /* Smaller muscle tags and body switch, so that the 3D view keeps the room. */
+  #muscles {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  #muscles button {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  #sex button {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
   }
   #top,
   #bottom {
@@ -294,7 +393,10 @@ main {
     overflow-x: auto;
     scrollbar-width: none;
   }
-  #top > :first-child {
+  #top {
+    gap: 10px;
+  }
+  #title {
     min-width: 0;
   }
   #form {

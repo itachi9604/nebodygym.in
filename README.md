@@ -1,15 +1,13 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="TalktoFit" width="260" />
-
-# TalktoFit 3D Exercises
+# NeBody Gym · 3D Exercises
 
 680 exercises in 3D, on a male and a female body, with players for the web, iPhone and Android.
 
-**[Try it in your browser](https://cihataykas.github.io/talktofit-3d-exercises/)**
+**[Open it at nebodygym.in](https://nebodygym.in)**
 
-[![Version](https://img.shields.io/github/v/release/cihataykas/talktofit-3d-exercises?label=version&color=2f6fed)](https://github.com/cihataykas/talktofit-3d-exercises/releases)
-[![Release](https://img.shields.io/github/actions/workflow/status/cihataykas/talktofit-3d-exercises/release.yml?branch=main&label=release)](https://github.com/cihataykas/talktofit-3d-exercises/actions/workflows/release.yml)
+[![Version](https://img.shields.io/github/v/release/itachi9604/nebodygym.in?label=version&color=2f6fed)](https://github.com/itachi9604/nebodygym.in/releases)
+[![Release](https://img.shields.io/github/actions/workflow/status/itachi9604/nebodygym.in/release.yml?branch=main&label=release)](https://github.com/itachi9604/nebodygym.in/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1e5a48)](LICENSE)
 
 <img src="docs/images/demo.gif" alt="The web player: showing one muscle, the wrong and the correct form of the bench press, turning the body, changing to the female body, moving through the frames, and opening a squat, a leg press, a lat pulldown and a treadmill run from the list" width="840" />
@@ -18,9 +16,9 @@
 
 Turn the body, slow it down, look at one muscle, or switch between the correct form and two or three common mistakes while it moves. There are no videos: every exercise is a small motion file, about 160 KB, drawn live.
 
-Every movement is [written as code](motions), without videos or motion capture. [PROVENANCE.md](PROVENANCE.md) says where each part comes from. Made for [TalktoFit](https://talktofit.app), a workout app for iPhone.
+Every movement is [written as code](motions), without videos or motion capture. [PROVENANCE.md](PROVENANCE.md) says where each part comes from.
 
-**Türkçe:** Erkek ve kadın modelde 680 egzersiz, web, iPhone ve Android oynatıcılarıyla. Modeli döndürebilir, yavaşlatabilir, tek bir kası gösterebilir, doğru form ile sık yapılan hata arasında geçebilirsin. Video yoktur, her hareket canlı çizilir.
+This site is based on [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Cihat Aykaş, used under the MIT license.
 
 ## Run it
 
@@ -54,7 +52,7 @@ The numbers in `load` are the `share` of each muscle in [`catalog.json`](data/ca
 
 ## Use it in an iPhone app
 
-Add `https://github.com/cihataykas/talktofit-3d-exercises` as a Swift package, from version 2.0.0. It needs iOS 18. Then add the `data` folder to your app as a folder, so that its structure is kept.
+Add `https://github.com/itachi9604/nebodygym.in` as a Swift package. It needs iOS 18. Then add the `data` folder to your app as a folder, so that its structure is kept.
 
 ```swift
 import ExercisePlayer
@@ -71,7 +69,7 @@ You do not have to ship everything. A clip needs its own file, its rig, its skin
 
 ## Use it in an Android app
 
-It needs Android 12 and OpenGL ES 3, and no 3D library. Download `exercise-player.aar` from the [latest release](https://github.com/cihataykas/talktofit-3d-exercises/releases/latest) into `libs` and add it to your app, which has to use Jetpack Compose. Then copy the `data` folder into `src/main/assets`.
+It needs Android 12 and OpenGL ES 3, and no 3D library. Download `exercise-player.aar` from the [latest release](https://github.com/itachi9604/nebodygym.in/releases/latest) into `libs` and add it to your app, which has to use Jetpack Compose. Then copy the `data` folder into `src/main/assets`.
 
 ```kotlin
 // build.gradle.kts
@@ -119,9 +117,7 @@ On GitHub the Swift and Android tests only try every 20th exercise, so run them 
 
 ## Versions
 
-Version 2 starts with a new history. All exercises were made again from scratch, and the versions before it were taken down.
-
-Every pull request that is merged into `main` becomes a version by itself: the **Release** workflow works out the number and makes a tag and a [GitHub release](https://github.com/cihataykas/talktofit-3d-exercises/releases). The Swift package and the Android player use the same number. The same workflow puts the web player on [GitHub Pages](https://cihataykas.github.io/talktofit-3d-exercises/).
+Every pull request that is merged into `main` becomes a version by itself: the **Release** workflow works out the number and makes a tag and a [GitHub release](https://github.com/itachi9604/nebodygym.in/releases). The Swift package and the Android player use the same number. The same workflow puts the web player on GitHub Pages, served at [nebodygym.in](https://nebodygym.in).
 
 The number comes from the title of the pull request: `feat: …` raises the middle number, `feat!: …` the first one, and everything else the last one.
 
@@ -144,6 +140,6 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The gym machines and benches (`data/equipment/gym-*`) come from [gym3d](https://github.com/devteamdrew/gym3d), also MIT, by devteamdrew. If you ship them, [their license text](data/equipment/gym3d-LICENSE.txt) has to come along, for example on the licenses page of your app.
 
-The TalktoFit name and logo are not part of the license.
+## Credits
 
-Made by Cihat, [@cihataykas on X](https://x.com/cihataykas).
+The players, exercises and body models come from [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Cihat Aykaş ([@cihataykas on X](https://x.com/cihataykas)), under the MIT license. The TalktoFit name and logo belong to their owner and are not part of the license. This site is not affiliated with TalktoFit.
