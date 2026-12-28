@@ -343,6 +343,12 @@ addEventListener('keydown', (e) => {
 
 registerWorker()
 
+// Opened from the home screen: start at the beginning, even if the phone saved the address of an exercise.
+const installed =
+  matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
+if (installed && location.hash && !sessionStorage.getItem('started')) history.replaceState(null, '', location.pathname)
+sessionStorage.setItem('started', '1')
+
 fetch(`${import.meta.env.BASE_URL}catalog.json`)
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
   .then((all: Omit<Exercise, 'level'>[]) => {
