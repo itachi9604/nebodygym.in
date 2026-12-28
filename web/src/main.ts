@@ -1,7 +1,8 @@
 import '@fontsource-variable/roboto-mono/wght.css'
 import { LEVELS, levelOf, type Level } from './levels'
-import { registerWorker, saveInBackground } from './offline'
-import { PLAN, dayName, pickPlan } from './plan'
+import { canSave, countSaved, registerWorker, saveAll, stopSaving } from './offline'
+import { DESK_BREAK, PLACES, PLACE_NAMES, fits, type Place } from './places'
+import { PLAN, dayName, groupsOf, pickPlan } from './plan'
 import { ExercisePlayer, type Mistake, type Sex } from './player'
 
 interface Exercise {
@@ -33,6 +34,8 @@ let sex: Sex = 'male'
 let muscle = 0
 let mistake: Mistake | null = null
 let wrong = false
+/** Where the workout happens. Remembered on this device. */
+let place: Place = PLACES.find((p) => p === localStorage.getItem('place')) ?? 'gym'
 
 const player = new ExercisePlayer($<HTMLCanvasElement>('stage'), {
   data: import.meta.env.BASE_URL,
@@ -88,7 +91,9 @@ function press() {
 async function open() {
   const [id, body] = location.hash.slice(1).split('/')
   const next = exercises.find((e) => e.id === id) ?? exercises[0]
-  sex = body === 'female' ? 'female' : 'male'
+  const chosen: Sex = body === 'female' ? 'female' : 'male'
+  if (chosen !== sex && busy) changed()
+  sex = chosen
   current = next
   muscle = 0
   mistake = null
@@ -104,7 +109,7 @@ async function open() {
   say('')
   try {
     await player.load(next.id, sex, next.muscles.map((m) => m.share))
-    if (current === next) save()
+    if (current === next) void offer()
   } catch (error) {
     if (current !== next || (error instanceof DOMException && error.name === 'AbortError')) return
     console.error(error)
@@ -123,12 +128,31 @@ function mark() {
   link?.scrollIntoView({ block: 'nearest' })
 }
 
-/** Lists only the muscle groups that have exercises at the chosen level. */
+/** The exercises that can be done where the user works out. */
+const here = () => exercises.filter((e) => fits(place, e.id))
+/** For a plan: the chosen level and the easier ones, so that an advanced plan still has curls. */
+function upToLevel(list: Exercise[]) {
+  const upTo = LEVELS.indexOf(level.value as Level)
+  return upTo < 0 ? list : list.filter((e) => LEVELS.indexOf(e.level) <= upTo)
+}
+
+/** The week plan of the place. At home some days train other muscles, so the names change with the place. */
+function days() {
+  const keep = day.value
+  day.replaceChildren(new Option('All days', ''), ...PLAN.map((d) => new Option(dayName(d, place === 'home'), d.id)))
+  // The office has a short break instead of a week plan.
+  day.hidden = place === 'office'
+  day.value = place === 'office' ? '' : keep
+}
+
+/** Lists only the muscle groups that have exercises at the chosen place and level. */
 function muscles() {
-  const pool = exercises.filter((e) => !level.value || e.level === level.value)
+  const pool = here().filter((e) => !level.value || e.level === level.value)
   const plan = PLAN.find((d) => d.id === day.value)
   // On a day of the plan, the choice is between the two groups of that day.
-  const names = plan ? plan.groups.map((g) => g.label) : [...new Set(pool.flatMap((e) => e.muscles.map((m) => m.name)))].sort()
+  const names = plan
+    ? groupsOf(plan, place === 'home').map((g) => g.label)
+    : [...new Set(pool.flatMap((e) => e.muscles.map((m) => m.name)))].sort()
   const keep = names.includes(filter.value) ? filter.value : ''
   filter.replaceChildren(new Option('All muscles', ''), ...names.map((name) => new Option(name)))
   filter.value = keep
@@ -150,63 +174,105 @@ function link(e: Exercise) {
   return item
 }
 
-function heading(text: string) {
+function heading(text: string, className = 'group') {
   const item = document.createElement('li')
-  item.className = 'group'
+  item.className = className
   item.textContent = text
   return item
 }
 
 function list() {
-  const words = search.value.toLowerCase().split(/\s+/)
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
   const named = (e: Exercise) => words.every((w) => e.name.toLowerCase().includes(w))
-  const pool = exercises.filter((e) => !level.value || e.level === level.value)
+  const pool = here().filter((e) => !level.value || e.level === level.value)
   const items: HTMLLIElement[] = []
+  shown = []
   if (day.value) {
-    // A plan at a level also uses easier exercises, so that an advanced plan still has curls.
-    // It is picked before searching, so that searching does not change it.
-    const upTo = LEVELS.indexOf(level.value as Level)
-    const allowed = upTo < 0 ? exercises : exercises.filter((e) => LEVELS.indexOf(e.level) <= upTo)
-    const groups = pickPlan(allowed, level.value).get(day.value)!
-    shown = []
+    // The plan is picked before searching, so that searching does not change it.
+    const groups = pickPlan(upToLevel(here()), level.value, place === 'home').get(day.value)!
     for (const { group, exercises: picked } of groups) {
       if (filter.value && filter.value !== group.label) continue
+      if (!picked.length) {
+        if (!words.length) items.push(heading(group.label), heading('Needs equipment, so there is no home exercise for it.', 'note'))
+        continue
+      }
       const hits = picked.filter(named)
       if (!hits.length) continue
       items.push(heading(group.label), ...hits.map(link))
       shown.push(...hits)
     }
+  } else if (place === 'office' && !filter.value && !words.length) {
+    // A ready break first, for any level, then everything else that fits an office.
+    const routine = DESK_BREAK.map((id) => exercises.find((e) => e.id === id)!).filter(Boolean)
+    const rest = pool.filter((e) => !DESK_BREAK.includes(e.id))
+    items.push(heading('10-minute desk break'), ...routine.map(link), heading('More office exercises'), ...rest.map(link))
+    shown.push(...routine, ...rest)
   } else {
     shown = pool.filter((e) => named(e) && (!filter.value || e.muscles.some((m) => m.name === filter.value)))
     items.push(...shown.map(link))
   }
-  $('count').textContent = shown.length === 1 ? '1 exercise' : `${shown.length} exercises`
+  const count = shown.length === 1 ? '1 exercise' : `${shown.length} exercises`
+  $('count').textContent = place === 'home' ? `${count} · no equipment` : place === 'office' ? `${count} · chair, desk or wall` : count
   $('list').replaceChildren(...items)
   mark()
 }
 
-/** The exercises of the whole week at the chosen level, with the chosen day first. */
-function week() {
-  const upTo = LEVELS.indexOf(level.value as Level)
-  const allowed = upTo < 0 ? exercises : exercises.filter((e) => LEVELS.indexOf(e.level) <= upTo)
-  const plan = pickPlan(allowed, level.value)
-  const days = [...PLAN].sort((a, b) => Number(b.id === day.value) - Number(a.id === day.value))
-  return days.flatMap((d) => plan.get(d.id)!.flatMap((g) => g.exercises.map((e) => e.id)))
+/** What the save button keeps for each place: a gym holds far too much, so only its week plan. */
+function toSave() {
+  if (place !== 'gym') return here().map((e) => e.id)
+  const plan = pickPlan(upToLevel(exercises), level.value)
+  return PLAN.flatMap((d) => plan.get(d.id)!.flatMap((g) => g.exercises.map((e) => e.id)))
 }
 
-let saving = ''
+const saveButton = $<HTMLButtonElement>('save')
+const what = () => (place === 'gym' ? 'gym week plan' : `${PLACE_NAMES[place].toLowerCase()} workouts`)
+let busy = false
 
-/** Saves the week plan on the phone in the background, after the exercise on screen has loaded. */
-function save() {
-  const ids = [current?.id ?? '', ...week()].filter(Boolean)
-  const key = `${sex} ${level.value} ${day.value}`
-  if (key === saving) return
-  saving = key
-  void saveInBackground(ids, sex, (kept, total) => {
-    const shown = $('saved')
-    shown.hidden = false
-    shown.textContent = kept >= total ? 'Week plan saved on this device' : `Saving week plan on this device: ${kept} / ${total}`
+/** Shows the save button for the place, with how much of it is saved already. */
+async function offer() {
+  if (!canSave || busy) return
+  const ids = toSave()
+  const asked = `${place} ${level.value} ${sex}`
+  const kept = await countSaved(ids, sex)
+  // The place may have changed while counting.
+  if (asked !== `${place} ${level.value} ${sex}` || busy) return
+  saveButton.hidden = false
+  saveButton.disabled = kept === ids.length
+  saveButton.classList.toggle('done', kept === ids.length)
+  saveButton.textContent =
+    kept === ids.length
+      ? `✓ ${PLACE_NAMES[place]} saved, works offline`
+      : `Save ${what()} offline (${kept ? `${kept} / ` : ''}${ids.length})`
+}
+
+saveButton.onclick = async () => {
+  busy = true
+  saveButton.disabled = true
+  const label = what()
+  await saveAll(toSave(), sex, (kept, total) => {
+    saveButton.textContent = `Saving ${label}… ${kept} / ${total}`
   })
+  busy = false
+  void offer()
+}
+
+/** A new place, level or body: the running save stops, and the button shows the new choice. */
+function changed() {
+  if (busy) stopSaving()
+  busy = false
+  void offer()
+}
+
+function choose(next: Place) {
+  place = next
+  localStorage.setItem('place', place)
+  for (const b of document.querySelectorAll<HTMLElement>('[data-place]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.place === place))
+  }
+  days()
+  muscles()
+  list()
+  changed()
 }
 
 function step(by: number) {
@@ -231,12 +297,18 @@ time.oninput = () => {
 }
 $<HTMLSelectElement>('speed').onchange = (e) => (player.speed = Number((e.target as HTMLSelectElement).value))
 search.oninput = filter.onchange = list
-level.onchange = day.onchange = () => {
+level.onchange = () => {
   muscles()
   list()
-  save()
+  changed()
 }
-for (const d of PLAN) day.add(new Option(dayName(d), d.id))
+day.onchange = () => {
+  muscles()
+  list()
+}
+for (const b of document.querySelectorAll<HTMLElement>('[data-place]')) {
+  b.onclick = () => choose(b.dataset.place as Place)
+}
 for (const b of document.querySelectorAll<HTMLElement>('[data-sex]')) {
   b.onclick = () => (location.hash = `${current?.id}/${b.dataset.sex}`)
 }
@@ -275,8 +347,7 @@ fetch(`${import.meta.env.BASE_URL}catalog.json`)
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
   .then((all: Omit<Exercise, 'level'>[]) => {
     exercises = all.map((e) => ({ ...e, level: levelOf(e) }))
-    muscles()
-    list()
+    choose(place)
     return open()
   })
   .catch((error) => {

@@ -11,6 +11,8 @@ export interface Day {
   id: string
   label: string
   groups: [Group, Group]
+  /** Other groups for a workout at home, where some muscles cannot be trained without equipment. */
+  home?: [Group, Group]
 }
 
 const PREFER: Record<string, string> = {
@@ -20,13 +22,15 @@ const PREFER: Record<string, string> = {
     'cable-rope-pushdown barbell-skullcrusher barbell-close-grip-bench-press dumbbell-seated-overhead-tricep-extension parallel-bar-dips bench-dips cable-bar-pushdown cable-rope-overhead-tricep-extension diamond-push-ups machine-dips ez-bar-skullcrusher dumbbell-tricep-kickback machine-tricep-extension',
   Back: 'weighted-pull-ups pull-ups lat-pulldown barbell-bent-over-row machine-seated-cable-row dumbbell-single-arm-row machine-assisted-pull-up chest-supported-dumbbell-row barbell-shrug inverted-row dumbbell-shrug neutral-grip-lat-pulldown band-row',
   Biceps:
-    'barbell-curl dumbbell-curl dumbbell-hammer-curl ez-bar-preacher-curl dumbbell-incline-curl cable-bar-curl dumbbell-concentration-curl cable-rope-hammer-curl spider-curl machine-preacher-curl band-curl',
+    'barbell-curl dumbbell-curl dumbbell-hammer-curl ez-bar-preacher-curl dumbbell-incline-curl cable-bar-curl dumbbell-concentration-curl cable-rope-hammer-curl spider-curl machine-preacher-curl band-curl towel-isometric-curls',
   Quads:
     'barbell-squat front-squat machine-leg-press dumbbell-goblet-squat bulgarian-split-squat machine-leg-extension walking-lunge bodyweight-squat machine-hack-squat smith-machine-squat bodyweight-box-squat',
   Calves:
     'standing-calf-raise-machine seated-calf-raise machine-seated-calf-raise smith-machine-calf-raise single-leg-standing-calf-raise bodyweight-donkey-calf-raise kettlebell-calf-raise',
   Shoulders:
     'barbell-overhead-press dumbbell-lateral-raise cable-rope-face-pulls standing-dumbbell-overhead-press dumbbell-seated-overhead-press arnold-press dumbbell-rear-delt-fly machine-lateral-raise reverse-pec-deck selectorized-overhead-press-machine band-lateral-raise',
+  'Full body': 'burpee mountain-climber jumping-jack squat-thrusts high-knees-running bear-crawl jump-squats',
+  Core: 'hollow-body-hold dead-bug reverse-crunch bodyweight-russian-twist elbow-side-plank v-up bird-dog',
   Abs: 'toes-to-bar crunches front-plank-on-elbows hanging-leg-raise cable-pallof-press hanging-knee-raises kneeling-cable-crunch bicycle-crunches dead-bug dumbbell-russian-twist elbow-side-plank toes-to-bar',
   Hamstrings:
     'nordic-hamstring-curl barbell-romanian-deadlift seated-leg-curl lying-leg-curl dumbbell-stiff-leg-deadlift kettlebell-romanian-deadlift good-mornings stability-ball-leg-curl single-leg-dumbbell-romanian-deadlift band-leg-curl',
@@ -51,10 +55,18 @@ export const PLAN: Day[] = [
     groups: [group('Shoulders', ['Front Delts', 'Side Delts', 'Rear Delts'], 4), group('Abs', ['Core', 'Obliques'], 3)],
   },
   { id: 'fri', label: 'Fri', groups: [group('Hamstrings', ['Hamstrings'], 4), group('Glutes', ['Glutes'], 3)] },
-  { id: 'sat', label: 'Sat', groups: [group('Biceps', ['Biceps'], 3), group('Triceps', ['Triceps'], 3)] },
+  {
+    id: 'sat',
+    label: 'Sat',
+    groups: [group('Biceps', ['Biceps'], 3), group('Triceps', ['Triceps'], 3)],
+    home: [group('Full body', [], 4), group('Core', ['Core', 'Obliques'], 3)],
+  },
 ]
 
-export const dayName = (d: Day) => `${d.label}: ${d.groups.map((g) => g.label).join(' + ')}`
+/** The groups of a day at a place. */
+export const groupsOf = (d: Day, home = false) => (home && d.home) || d.groups
+
+export const dayName = (d: Day, home = false) => `${d.label}: ${groupsOf(d, home).map((g) => g.label).join(' + ')}`
 
 interface Pickable {
   id: string
@@ -80,7 +92,7 @@ const movement = (name: string) => name.toLowerCase().replace(TOOLS, ' ').replac
  * The hand picked list of a group comes first. If the level leaves too few of them, the main muscle of an exercise is its first one. When a group has several muscles, they take turns,
  * so a shoulder day gets front, side and rear delts. No exercise is used on two days.
  */
-export function pickPlan<T extends Pickable>(pool: T[], level = ''): Map<string, { group: Group; exercises: T[] }[]> {
+export function pickPlan<T extends Pickable>(pool: T[], level = '', home = false): Map<string, { group: Group; exercises: T[] }[]> {
   // Exercises of the chosen level go first; the easier ones that are also in the pool come after them.
   const first = <X extends Pickable>(list: X[]) => [...list].sort((a, b) => Number(a.level !== level) - Number(b.level !== level))
   const used = new Set<string>()
@@ -88,7 +100,7 @@ export function pickPlan<T extends Pickable>(pool: T[], level = ''): Map<string,
   for (const day of PLAN) {
     plan.set(
       day.id,
-      day.groups.map((g) => {
+      groupsOf(day, home).map((g) => {
         const fit = (e: T, m: string) =>
           e.muscles[0]?.name === m && !used.has(e.id) && !SKIP_SETS.has(e.set ?? '') && !SKIP_NAMES.test(e.name.toLowerCase())
         const exercises: T[] = []

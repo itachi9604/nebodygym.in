@@ -88,13 +88,50 @@ button:hover {
   gap: 10px;
   padding: 18px 16px 12px;
 }
-#count,
-#saved {
+#count {
   color: var(--quiet);
   font-size: 13px;
 }
-#saved {
-  margin-top: -6px;
+/* Gym, home or office: three equal buttons, one of them chosen. */
+.segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+.segments button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.segments button:first-child {
+  border-radius: 20px 0 0 20px;
+  margin-left: 0;
+}
+.segments button:last-child {
+  border-radius: 0 20px 20px 0;
+}
+.segments button[aria-pressed='true'] {
+  position: relative;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+#save {
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--quiet);
+  border-style: dashed;
+}
+#save.done {
+  border-style: solid;
+  color: var(--good);
+}
+#save:disabled {
+  cursor: default;
+}
+#list .note {
+  padding: 4px 10px 8px;
+  color: var(--quiet);
+  font-size: 13px;
 }
 #list {
   flex: 1;
@@ -337,16 +374,17 @@ main {
     min-width: 0;
   }
   #library h1,
+  #place,
   #search,
   #count,
-  #saved,
+  #save,
   #day {
     grid-column: 1 / -1;
   }
   /* Level and muscle side by side, the longer day names below them. */
   #day,
   #count,
-  #saved {
+  #save {
     order: 1;
   }
   /* Safari zooms into fields with smaller text. */

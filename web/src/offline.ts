@@ -7,18 +7,13 @@ declare const __BUILD__: string
 const DATA = 'nebodygym-data-v1'
 const APP = `nebodygym-app-${__BUILD__}`
 
-/** Pause between two exercises, so that the background download never gets in the way. */
-const PAUSE = 800
+/** Pause between two exercises, so that saving never gets in the way of the exercise on screen. */
+const PAUSE = 300
 
 const base = new URL(import.meta.env.BASE_URL, location.href)
 const at = (path: string) => new URL(path, base).href
 /** The Cache API only exists on https and on localhost. */
 const supported = 'caches' in globalThis
-
-interface Connection {
-  saveData?: boolean
-  effectiveType?: string
-}
 
 export function registerWorker() {
   if (!supported || !('serviceWorker' in navigator) || !import.meta.env.PROD) return
@@ -38,12 +33,6 @@ async function keepApp() {
   for (const url of [at('./'), at('catalog.json'), ...code]) {
     if (!(await cache.match(url, { ignoreVary: true }))) await cache.add(url).catch(() => {})
   }
-}
-
-/** Phones that save data, or have a slow connection, only keep what is watched. */
-function frugal() {
-  const connection = (navigator as Navigator & { connection?: Connection }).connection
-  return Boolean(connection?.saveData || connection?.effectiveType?.includes('2g'))
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -78,38 +67,51 @@ async function isKept(cache: Cache, id: string, sex: Sex) {
 
 let run = 0
 
+/** How many of these exercises are saved on this device already. */
+export async function countSaved(ids: string[], sex: Sex) {
+  if (!supported) return 0
+  const cache = await caches.open(DATA)
+  let kept = 0
+  for (const id of new Set(ids)) if (await isKept(cache, id, sex)) kept++
+  return kept
+}
+
+export const canSave = supported
+
 /**
- * Saves a list of exercises on the phone in the background, one exercise at a time.
- * A new call stops the one before, so the list can follow the chosen level and body.
+ * Saves a list of exercises on this device, one exercise at a time, when the user asks for it.
+ * A new call stops the one before. Returns false when it was stopped or when nothing could be saved.
  */
-export async function saveInBackground(ids: string[], sex: Sex, progress: (kept: number, total: number) => void) {
-  if (!supported) return
+export async function saveAll(ids: string[], sex: Sex, progress: (kept: number, total: number) => void) {
+  if (!supported) return false
   const mine = ++run
   const cache = await caches.open(DATA)
   const unique = [...new Set(ids)]
-  let kept = 0
-  for (const id of unique) if (await isKept(cache, id, sex)) kept++
+  let kept = await countSaved(unique, sex)
   progress(kept, unique.length)
-  if (frugal()) return
-
   for (const id of unique) {
-    if (mine !== run) return
+    if (mine !== run) return false
     if (await isKept(cache, id, sex)) continue
-    await idle()
-    await wait(PAUSE)
-    if (mine !== run) return
     if (!navigator.onLine) {
       // Goes on when the connection comes back.
       await new Promise((resolve) => addEventListener('online', resolve, { once: true }))
-      if (mine !== run) return
+      if (mine !== run) return false
     }
+    await idle()
+    await wait(PAUSE)
     try {
       await keepExercise(cache, id, sex)
       kept++
       progress(kept, unique.length)
     } catch (error) {
-      // One exercise that fails does not stop the others. It is tried again on the next visit.
+      // One exercise that fails does not stop the others. A second tap tries it again.
       console.warn(`Could not save ${id}:`, error)
     }
   }
+  return kept === unique.length
+}
+
+/** Stops a save that is running, for example when the place changes. */
+export function stopSaving() {
+  run++
 }
