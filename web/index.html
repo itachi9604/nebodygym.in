@@ -34,13 +34,21 @@
         <select id="day" aria-label="Day of the plan"><option value="">All days</option></select>
         <select id="muscle" aria-label="Muscle"><option value="">All muscles</option></select>
         <p id="count" role="status"></p>
-        <button id="track">Track your progress</button>
+        <div id="actions">
+          <button id="track">Track your progress</button>
+          <button id="favs" aria-pressed="false" aria-label="Show favourite exercises" title="Favourites">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.6-4.6-9.4-9.3C1.4 8 3.4 4.5 6.9 4.5c2.1 0 3.6 1.2 5.1 3 1.5-1.8 3-3 5.1-3 3.5 0 5.5 3.5 4.3 6.7-1.8 4.7-9.4 9.3-9.4 9.3Z"/></svg>
+          </button>
+        </div>
       </header>
       <ul id="list"></ul>
     </aside>
     <main>
       <div id="view">
         <canvas id="stage" aria-label="3D exercise. Drag to turn, scroll to zoom."></canvas>
+        <button id="fav" aria-pressed="false" aria-label="Add to favourites" title="Favourite">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.6-4.6-9.4-9.3C1.4 8 3.4 4.5 6.9 4.5c2.1 0 3.6 1.2 5.1 3 1.5-1.8 3-3 5.1-3 3.5 0 5.5 3.5 4.3 6.7-1.8 4.7-9.4 9.3-9.4 9.3Z"/></svg>
+        </button>
         <button id="done" aria-pressed="false">Mark done</button>
       </div>
       <div id="top">

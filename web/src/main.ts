@@ -1,6 +1,7 @@
 import '@fontsource-variable/roboto-mono/wght.css'
 import { LEVELS, levelOf, type Level } from './levels'
 import { registerWorker } from './offline'
+import { favourites, isFavourite, toggleFavourite } from './favourites'
 import { DESK_BREAK, PLACES, fits, type Place } from './places'
 import { PLAN, dayName, groupsOf, pickPlan } from './plan'
 import { clearLog, doneToday, setWeight, streak, toggleToday, today, week, weightToday } from './progress'
@@ -190,6 +191,18 @@ function list() {
   const pool = here().filter((e) => !level.value || e.level === level.value)
   const items: HTMLLIElement[] = []
   shown = []
+  if (onlyFavourites) {
+    // All favourites, in the order they were added, whatever the place, level or day.
+    shown = favourites()
+      .map((id) => exercises.find((e) => e.id === id))
+      .filter((e): e is Exercise => Boolean(e) && named(e!))
+    items.push(heading('Favourites'), ...shown.map(link))
+    if (!favourites().length) items.push(heading('No favourites yet. Tap the heart on an exercise to add it here.', 'note'))
+    $('count').textContent = shown.length === 1 ? '1 favourite' : `${shown.length} favourites`
+    $('list').replaceChildren(...items)
+    mark()
+    return
+  }
   if (day.value) {
     // The plan is picked before searching, so that searching does not change it.
     const groups = pickPlan(upToLevel(here()), level.value, place === 'home').get(day.value)!
@@ -231,11 +244,37 @@ const progress = $<HTMLDialogElement>('progress')
 
 /** The button over the 3D view, and the ticks in the list, for what is done today. */
 function marks() {
+  const favourite = Boolean(current && isFavourite(current.id))
+  favButton.setAttribute('aria-pressed', String(favourite))
+  favButton.setAttribute('aria-label', favourite ? 'Remove from favourites' : 'Add to favourites')
   const done = Boolean(current && doneToday(current.id))
   doneButton.setAttribute('aria-pressed', String(done))
   doneButton.textContent = done ? '✓ Done today' : 'Mark done'
   for (const a of $('list').querySelectorAll<HTMLElement>('a[data-id]')) a.classList.toggle('done', doneToday(a.dataset.id!))
   if (progress.open) report()
+}
+
+const favButton = $<HTMLButtonElement>('fav')
+const favsButton = $<HTMLButtonElement>('favs')
+/** The list shows only the favourites while the heart beside "Track your progress" is pressed. */
+let onlyFavourites = false
+
+function showFavourites(on: boolean) {
+  onlyFavourites = on
+  favsButton.setAttribute('aria-pressed', String(on))
+  favsButton.setAttribute('aria-label', on ? 'Show all exercises' : 'Show favourite exercises')
+}
+
+favButton.onclick = () => {
+  if (!current) return
+  toggleFavourite(current.id)
+  marks()
+  if (onlyFavourites) list()
+}
+favsButton.onclick = () => {
+  showFavourites(!onlyFavourites)
+  list()
+  $('list').scrollTop = 0
 }
 
 doneButton.onclick = () => {
@@ -368,6 +407,7 @@ $('clear').onclick = () => {
 }
 
 function choose(next: Place) {
+  showFavourites(false)
   place = next
   localStorage.setItem('place', place)
   for (const b of document.querySelectorAll<HTMLElement>('[data-place]')) {
@@ -401,15 +441,13 @@ time.oninput = () => {
 $<HTMLSelectElement>('speed').onchange = (e) => (player.speed = Number((e.target as HTMLSelectElement).value))
 search.oninput = list
 filter.onchange = () => {
+  showFavourites(false)
   list()
   // Show the top of the new order, not the place of the open exercise.
   $('list').scrollTop = 0
 }
-level.onchange = () => {
-  muscles()
-  list()
-}
-day.onchange = () => {
+level.onchange = day.onchange = () => {
+  showFavourites(false)
   muscles()
   list()
 }

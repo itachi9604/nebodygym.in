@@ -132,10 +132,47 @@ button:hover {
 #list a.done[aria-current]::after {
   color: #7ee0ad;
 }
-/* Marks the exercise on screen as done today. It floats over the 3D view, so it takes no room on a phone. */
-#done {
+#actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+#favs,
+#fav {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#favs {
+  width: 44px;
+  min-height: 38px;
+}
+#favs[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--panel);
+}
+#favs[aria-pressed='true'] path {
+  fill: currentColor;
+}
+/* Buttons that float over the 3D view, so they take no room on a phone: the favourite on top, done below. */
+#fav {
   position: absolute;
   top: 10px;
+  right: 16px;
+  z-index: 1;
+  width: 40px;
+  box-shadow: var(--soft);
+}
+#fav[aria-pressed='true'] {
+  color: var(--accent);
+}
+#fav[aria-pressed='true'] path {
+  fill: currentColor;
+}
+#done {
+  position: absolute;
+  bottom: 12px;
   right: 16px;
   z-index: 1;
   min-height: 34px;
@@ -426,9 +463,6 @@ main {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  /* The shadow on the floor ends softly above the buttons. */
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
 }
 #stage {
   position: absolute;
@@ -438,6 +472,9 @@ main {
   height: 100%;
   touch-action: none;
   cursor: grab;
+  /* The shadow on the floor ends softly above the buttons. Only the 3D view fades, not the buttons on it. */
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 40px), transparent);
 }
 #stage:active {
   cursor: grabbing;
@@ -626,18 +663,22 @@ main {
   #place,
   #search,
   #count,
-  #track,
+  #actions,
   #day {
     grid-column: 1 / -1;
   }
   /* Level and muscle side by side, the longer day names below them. */
   #day,
   #count,
-  #track {
+  #actions {
     order: 1;
   }
-  #done {
+  #fav {
     top: 6px;
+    right: 12px;
+  }
+  #done {
+    bottom: 8px;
     right: 12px;
   }
   #track {
