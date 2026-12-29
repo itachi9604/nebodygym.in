@@ -2,7 +2,7 @@
 
 # NeBody Gym · 3D Exercises
 
-680 exercises in 3D, on a male and a female body, with players for the web, iPhone and Android.
+682 exercises in 3D, on a male and a female body, with players for the web, iPhone and Android.
 
 **[Open it at nebodygym.in](https://nebodygym.in)**
 

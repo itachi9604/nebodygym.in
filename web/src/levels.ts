@@ -31,6 +31,7 @@ const FIXED: Record<string, Level> = {
   'stair-climber': 'beginner',
   'standing-cable-hip-abduction': 'beginner',
   'supermans': 'beginner',
+  'upright-stationary-bike': 'beginner',
   // intermediate
   '2-to-1-landing': 'intermediate',
   'assault-bike': 'intermediate',
