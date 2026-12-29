@@ -34,13 +34,14 @@
         <select id="day" aria-label="Day of the plan"><option value="">All days</option></select>
         <select id="muscle" aria-label="Muscle"><option value="">All muscles</option></select>
         <p id="count" role="status"></p>
-        <button id="save" hidden></button>
+        <button id="track">Track your progress</button>
       </header>
       <ul id="list"></ul>
     </aside>
     <main>
       <div id="view">
         <canvas id="stage" aria-label="3D exercise. Drag to turn, scroll to zoom."></canvas>
+        <button id="done" aria-pressed="false">Mark done</button>
       </div>
       <div id="top">
         <button id="menu" aria-label="Exercises" aria-controls="library" aria-expanded="false">
@@ -79,6 +80,49 @@
         </div>
       </div>
     </main>
+    <dialog id="progress" aria-labelledby="progress-title">
+      <header>
+        <h2 id="progress-title" tabindex="-1" autofocus>Your progress</h2>
+        <button id="close" aria-label="Close">✕</button>
+      </header>
+      <div id="tip" hidden>
+        <p>
+          <strong>Keep your history on iPhone:</strong> Safari clears it after 7 days without a visit. Add nebodygym to your
+          Home Screen to keep it: tap <b>Share</b>, then <b>Add to Home Screen</b>.
+        </p>
+        <button id="tip-ok">Got it</button>
+      </div>
+      <div id="stats"></div>
+      <div id="days" aria-label="The last seven days"></div>
+      <h3>Today</h3>
+      <ul id="today"></ul>
+      <footer>
+        <p>Saved only on this device.</p>
+        <button id="clear">Clear history</button>
+      </footer>
+    </dialog>
+    <dialog id="keypad" aria-labelledby="keypad-title">
+      <header>
+        <div>
+          <h2 id="keypad-title" tabindex="-1" autofocus>Weight</h2>
+          <p id="keypad-name"></p>
+        </div>
+        <button id="keypad-close" aria-label="Close">✕</button>
+      </header>
+      <output id="kg" aria-live="polite">0 kg</output>
+      <div id="suggest" role="group" aria-label="Suggested weights">
+        <button data-kg="1">1 kg</button><button data-kg="2.5">2.5 kg</button><button data-kg="5">5 kg</button><button data-kg="7.5">7.5 kg</button>
+      </div>
+      <div id="keys" role="group" aria-label="Number keys">
+        <button>1</button><button>2</button><button>3</button><button>4</button><button>5</button><button>6</button>
+        <button>7</button><button>8</button><button>9</button><button>.</button><button>0</button>
+        <button data-key="back" aria-label="Delete">⌫</button>
+      </div>
+      <footer>
+        <button id="kg-remove">Remove</button>
+        <button id="kg-save">Save</button>
+      </footer>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

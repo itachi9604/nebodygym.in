@@ -115,18 +115,267 @@ button:hover {
   border-color: var(--ink);
   color: var(--panel);
 }
-#save {
+#track {
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#list a.done::after {
+  content: ' ✓';
+  color: var(--good);
+  font-weight: 700;
+}
+#list a.done[aria-current]::after {
+  color: #7ee0ad;
+}
+/* Marks the exercise on screen as done today. It floats over the 3D view, so it takes no room on a phone. */
+#done {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  z-index: 1;
   min-height: 34px;
   font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--soft);
+}
+#done[aria-pressed='true'] {
+  background: var(--good);
+  border-color: var(--good);
+  color: var(--panel);
+}
+#progress {
+  width: min(92vw, 420px);
+  max-height: 86dvh;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--soft);
+  color: var(--ink);
+}
+#progress::backdrop {
+  background: rgb(23 32 43 / 35%);
+}
+#progress header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+#progress h2 {
+  font-size: 20px;
+}
+#progress h3 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+#close {
+  width: 40px;
+  padding: 0;
+}
+#stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#stats div {
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--page);
+  text-align: center;
+}
+#stats strong {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+#stats span {
   color: var(--quiet);
+  font-size: 12px;
+}
+#days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 96px;
+  margin-top: 16px;
+}
+#days div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  height: 100%;
+  gap: 4px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--quiet);
+}
+#days i {
+  align-self: end;
+  min-height: 4px;
+  border-radius: 6px;
+  background: var(--line);
+}
+#days .some i {
+  background: var(--good);
+}
+#days .today {
+  color: var(--ink);
+  font-weight: 700;
+}
+#today {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#today li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+#today li span {
+  flex: 1;
+  min-width: 0;
+}
+/* The weight goes before the exercise. Dashed until a weight is set. */
+#today .weight {
+  flex: none;
+  min-width: 72px;
   border-style: dashed;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
 }
-#save.done {
+#today .weight.set {
   border-style: solid;
-  color: var(--good);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
 }
-#save:disabled {
-  cursor: default;
+#tip {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff6e0;
+  font-size: 13px;
+}
+#tip[hidden] {
+  display: none;
+}
+#tip button {
+  min-height: 30px;
+  font-size: 12px;
+}
+#keypad {
+  width: min(92vw, 340px);
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--soft);
+  color: var(--ink);
+}
+#keypad::backdrop {
+  background: rgb(23 32 43 / 35%);
+}
+#keypad header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+#keypad h2 {
+  font-size: 18px;
+}
+#keypad-name {
+  color: var(--quiet);
+  font-size: 13px;
+}
+#keypad-close {
+  width: 40px;
+  padding: 0;
+}
+#kg {
+  display: block;
+  margin: 14px 0;
+  font-size: 34px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#suggest {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+#suggest button {
+  padding: 0;
+  font-size: 13px;
+  background: var(--page);
+}
+#keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+#keys button {
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 20px;
+}
+#keypad footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+#kg-remove {
+  flex: 1;
+  color: var(--accent);
+}
+#kg-remove[hidden] {
+  display: none;
+}
+#kg-save {
+  flex: 2;
+}
+/* The window starts on its title, not on the close button, so no focus ring shows when it opens. */
+dialog h2[tabindex='-1']:focus {
+  outline: none;
+}
+#kg-save {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+  font-weight: 600;
+}
+#today li.empty {
+  color: var(--quiet);
+  border: 0;
+}
+#today button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+#progress footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 18px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+#clear {
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--accent);
 }
 #list .note {
   padding: 4px 10px 8px;
@@ -377,15 +626,22 @@ main {
   #place,
   #search,
   #count,
-  #save,
+  #track,
   #day {
     grid-column: 1 / -1;
   }
   /* Level and muscle side by side, the longer day names below them. */
   #day,
   #count,
-  #save {
+  #track {
     order: 1;
+  }
+  #done {
+    top: 6px;
+    right: 12px;
+  }
+  #track {
+    font-size: 13px;
   }
   /* Safari zooms into fields with smaller text. */
   input,

@@ -1,8 +1,9 @@
 import '@fontsource-variable/roboto-mono/wght.css'
 import { LEVELS, levelOf, type Level } from './levels'
-import { canSave, countSaved, registerWorker, saveAll, stopSaving } from './offline'
-import { DESK_BREAK, PLACES, PLACE_NAMES, fits, type Place } from './places'
+import { registerWorker } from './offline'
+import { DESK_BREAK, PLACES, fits, type Place } from './places'
 import { PLAN, dayName, groupsOf, pickPlan } from './plan'
+import { clearLog, doneToday, setWeight, streak, toggleToday, today, week, weightToday } from './progress'
 import { ExercisePlayer, type Mistake, type Sex } from './player'
 
 interface Exercise {
@@ -91,9 +92,7 @@ function press() {
 async function open() {
   const [id, body] = location.hash.slice(1).split('/')
   const next = exercises.find((e) => e.id === id) ?? exercises[0]
-  const chosen: Sex = body === 'female' ? 'female' : 'male'
-  if (chosen !== sex && busy) changed()
-  sex = chosen
+  sex = body === 'female' ? 'female' : 'male'
   current = next
   muscle = 0
   mistake = null
@@ -106,10 +105,10 @@ async function open() {
   time.max = String(next.frames - 1)
   mark()
   press()
+  marks()
   say('')
   try {
     await player.load(next.id, sex, next.muscles.map((m) => m.share))
-    if (current === next) void offer()
   } catch (error) {
     if (current !== next || (error instanceof DOMException && error.name === 'AbortError')) return
     console.error(error)
@@ -164,6 +163,7 @@ function link(e: Exercise) {
   a.href = `#${e.id}/${sex}`
   a.dataset.id = e.id
   a.textContent = e.name
+  if (doneToday(e.id)) a.classList.add('done')
   a.onclick = (event) => {
     if (event.metaKey || event.ctrlKey) return
     event.preventDefault()
@@ -217,50 +217,145 @@ function list() {
   mark()
 }
 
-/** What the save button keeps for each place: a gym holds far too much, so only its week plan. */
-function toSave() {
-  if (place !== 'gym') return here().map((e) => e.id)
-  const plan = pickPlan(upToLevel(exercises), level.value)
-  return PLAN.flatMap((d) => plan.get(d.id)!.flatMap((g) => g.exercises.map((e) => e.id)))
+const doneButton = $<HTMLButtonElement>('done')
+const progress = $<HTMLDialogElement>('progress')
+
+/** The button over the 3D view, and the ticks in the list, for what is done today. */
+function marks() {
+  const done = Boolean(current && doneToday(current.id))
+  doneButton.setAttribute('aria-pressed', String(done))
+  doneButton.textContent = done ? '✓ Done today' : 'Mark done'
+  for (const a of $('list').querySelectorAll<HTMLElement>('a[data-id]')) a.classList.toggle('done', doneToday(a.dataset.id!))
+  if (progress.open) report()
 }
 
-const saveButton = $<HTMLButtonElement>('save')
-const what = () => (place === 'gym' ? 'gym week plan' : `${PLACE_NAMES[place].toLowerCase()} workouts`)
-let busy = false
-
-/** Shows the save button for the place, with how much of it is saved already. */
-async function offer() {
-  if (!canSave || busy) return
-  const ids = toSave()
-  const asked = `${place} ${level.value} ${sex}`
-  const kept = await countSaved(ids, sex)
-  // The place may have changed while counting.
-  if (asked !== `${place} ${level.value} ${sex}` || busy) return
-  saveButton.hidden = false
-  saveButton.disabled = kept === ids.length
-  saveButton.classList.toggle('done', kept === ids.length)
-  saveButton.textContent =
-    kept === ids.length
-      ? `✓ ${PLACE_NAMES[place]} saved, works offline`
-      : `Save ${what()} offline (${kept ? `${kept} / ` : ''}${ids.length})`
+doneButton.onclick = () => {
+  if (!current) return
+  toggleToday(current.id)
+  marks()
 }
 
-saveButton.onclick = async () => {
-  busy = true
-  saveButton.disabled = true
-  const label = what()
-  await saveAll(toSave(), sex, (kept, total) => {
-    saveButton.textContent = `Saving ${label}… ${kept} / ${total}`
+/** Fills the progress window: counts, the last seven days, and what was done today. */
+function report() {
+  const done = today()
+  const days = week()
+  const most = Math.max(1, ...days.map((d) => d.count))
+  const stat = (value: number, label: string) => {
+    const box = document.createElement('div')
+    box.append(Object.assign(document.createElement('strong'), { textContent: String(value) }), Object.assign(document.createElement('span'), { textContent: label }))
+    return box
+  }
+  $('stats').replaceChildren(
+    stat(done.length, 'done today'),
+    stat(streak(), 'day streak'),
+    stat(days.filter((d) => d.count).length, 'of last 7 days'),
+  )
+  $('days').replaceChildren(
+    ...days.map((d) => {
+      const column = document.createElement('div')
+      column.className = `${d.count ? 'some' : ''} ${d.today ? 'today' : ''}`
+      column.title = `${d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}: ${d.count}`
+      const bar = document.createElement('i')
+      bar.style.height = `${(100 * d.count) / most}%`
+      column.append(bar, d.date.toLocaleDateString(undefined, { weekday: 'narrow' }))
+      return column
+    }),
+  )
+  const items = done.map((id) => {
+    const item = document.createElement('li')
+    const undo = Object.assign(document.createElement('button'), { textContent: 'Undo' })
+    undo.onclick = () => {
+      toggleToday(id)
+      marks()
+    }
+    const name = exercises.find((e) => e.id === id)?.name ?? id
+    const kg = weightToday(id)
+    const weight = Object.assign(document.createElement('button'), {
+      className: kg === undefined ? 'weight' : 'weight set',
+      textContent: kg === undefined ? 'Weight' : `${kg} kg`,
+    })
+    weight.setAttribute('aria-label', kg === undefined ? `Add weight for ${name}` : `Weight for ${name}: ${kg} kg. Change`)
+    weight.onclick = () => keypad(id, name)
+    item.append(weight, Object.assign(document.createElement('span'), { textContent: name }), undo)
+    return item
   })
-  busy = false
-  void offer()
+  if (!items.length) items.push(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Nothing yet. Tap “Mark done” on an exercise when you finish it.' }))
+  $('today').replaceChildren(...items)
 }
 
-/** A new place, level or body: the running save stops, and the button shows the new choice. */
-function changed() {
-  if (busy) stopSaving()
-  busy = false
-  void offer()
+const pad = $<HTMLDialogElement>('keypad')
+let typed = ''
+let weighing = ''
+
+/** The number on the keypad, at most 999.9 kg with one decimal. */
+function showTyped() {
+  $('kg').textContent = `${typed || '0'} kg`
+}
+
+/** Opens the keypad for the weight of an exercise done today. */
+function keypad(id: string, name: string) {
+  weighing = id
+  const kg = weightToday(id)
+  typed = kg === undefined ? '' : String(kg)
+  $('keypad-name').textContent = name
+  $('kg-remove').hidden = kg === undefined
+  showTyped()
+  pad.showModal()
+}
+
+for (const key of $('keys').querySelectorAll<HTMLButtonElement>('button')) {
+  key.onclick = () => {
+    const k = key.dataset.key === 'back' ? 'back' : key.textContent!
+    if (k === 'back') typed = typed.slice(0, -1)
+    else if (k === '.') typed = typed.includes('.') ? typed : `${typed || '0'}.`
+    else if (!/\.\d$/.test(typed) && typed.replace('.', '').length < 4 && !(typed === '0' && k === '0')) typed = typed === '0' ? k : typed + k
+    showTyped()
+  }
+}
+for (const chip of $('suggest').querySelectorAll<HTMLButtonElement>('button')) {
+  chip.onclick = () => {
+    typed = chip.dataset.kg!
+    showTyped()
+  }
+}
+$('kg-save').onclick = () => {
+  const kg = Number(typed)
+  setWeight(weighing, kg > 0 ? kg : null)
+  pad.close()
+  report()
+}
+$('kg-remove').onclick = () => {
+  setWeight(weighing, null)
+  pad.close()
+  report()
+}
+$('keypad-close').onclick = () => pad.close()
+pad.onclick = (event) => {
+  if (event.target === pad) pad.close()
+}
+
+/** iPhones and iPads, in any browser: they all use Safari underneath, which clears site data after 7 days. */
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+$('track').onclick = () => {
+  report()
+  // A one-time tip: shown until it is dismissed, and not inside the Home Screen app, which keeps its data.
+  $('tip').hidden = !apple || installed || localStorage.getItem('tip') === 'seen'
+  progress.showModal()
+}
+$('tip-ok').onclick = () => {
+  localStorage.setItem('tip', 'seen')
+  $('tip').hidden = true
+}
+$('close').onclick = () => progress.close()
+// A tap outside the window closes it.
+progress.onclick = (event) => {
+  if (event.target === progress) progress.close()
+}
+$('clear').onclick = () => {
+  if (!confirm('Delete your whole training history on this device?')) return
+  clearLog()
+  marks()
 }
 
 function choose(next: Place) {
@@ -272,7 +367,6 @@ function choose(next: Place) {
   days()
   muscles()
   list()
-  changed()
 }
 
 function step(by: number) {
@@ -300,7 +394,6 @@ search.oninput = filter.onchange = list
 level.onchange = () => {
   muscles()
   list()
-  changed()
 }
 day.onchange = () => {
   muscles()
