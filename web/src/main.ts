@@ -31,7 +31,8 @@ const phone = matchMedia('(max-width: 760px)')
 let exercises: Exercise[] = []
 let shown: Exercise[] = []
 let current: Exercise | undefined
-let sex: Sex = 'male'
+/** The body shown. Remembered on this device, so that it stays after the app is closed. */
+let sex: Sex = localStorage.getItem('sex') === 'female' ? 'female' : 'male'
 let muscle = 0
 let mistake: Mistake | null = null
 let wrong = false
@@ -92,7 +93,9 @@ function press() {
 async function open() {
   const [id, body] = location.hash.slice(1).split('/')
   const next = exercises.find((e) => e.id === id) ?? exercises[0]
-  sex = body === 'female' ? 'female' : 'male'
+  // An address with a body wins, for shared links; without one, the last choice on this device.
+  if (body === 'female' || body === 'male') sex = body
+  localStorage.setItem('sex', sex)
   current = next
   muscle = 0
   mistake = null
