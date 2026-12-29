@@ -21,7 +21,7 @@ interface WorkerScope {
 const worker = self as unknown as WorkerScope
 
 /** Clips, rigs, skins and equipment. Raise the number when these files change, so that phones fetch them again. */
-const DATA = 'nebodygym-data-v1'
+const DATA = 'nebodygym-data-v2'
 /** The page, its code and the catalog. A new build gets a new cache. */
 const APP = `nebodygym-app-${__BUILD__}`
 
@@ -41,7 +41,8 @@ worker.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((n) => n.startsWith('nebodygym-app-') && n !== APP).map((n) => caches.delete(n))))
+      // Old caches go: the page of an earlier build, and 3D files from before the data version was raised.
+      .then((names) => Promise.all(names.filter((n) => n.startsWith('nebodygym-') && n !== APP && n !== DATA).map((n) => caches.delete(n))))
       .then(() => worker.clients.claim()),
   )
 })
