@@ -35,7 +35,17 @@ export function renderSyncBox() {
   const state = syncState()
   const when = lastSynced()
   const line =
-    state === 'syncing' ? 'Syncing…' : state === 'offline' ? 'Offline: changes sync when you are back online.' : state === 'error' ? 'Sync failed. Try again in a moment.' : when ? `Synced ${ago(when)}` : 'Not synced yet'
+    state === 'syncing'
+      ? 'Syncing…'
+      : state === 'offline'
+        ? 'You are offline. Changes sync when you are back online.'
+        : state === 'unavailable'
+          ? 'The sync server is not available right now. Changes are kept on this device and sync when it is back.'
+          : state === 'error'
+            ? 'Sync failed. Try again in a moment.'
+            : when
+              ? `Synced ${ago(when)}`
+              : 'Not synced yet'
   status.replaceChildren('Signed in as ', el('strong', { textContent: me.username }), ` · ${line}`)
   actions.replaceChildren(button('Sync now', () => void syncNow()), button('Account', () => open('manage')))
 }
@@ -73,21 +83,39 @@ function field(label: string, name: string, type: string, autocomplete: string, 
 }
 
 /** A form that shows the server's answer as a readable error, and disables itself while it waits. */
+/** What the button says while the server is working, so the window never looks stuck. */
+const BUSY: Record<string, string> = {
+  'Sign in': 'Signing in…',
+  'Create account': 'Creating account…',
+  'Set new password': 'Saving…',
+  'Change password': 'Saving…',
+  'Delete account and synced data': 'Deleting…',
+}
+
 function form(fields: HTMLElement[], submitText: string, action: (data: FormData) => Promise<void>, ...after: HTMLElement[]) {
   const error = el('p', { className: 'error', hidden: true, role: 'alert' })
   const submit = el('button', { type: 'submit', className: 'primary', textContent: submitText })
   const node = el('form', {}, ...fields, error, submit, ...after)
+  const inputs = () => [...node.querySelectorAll('input')]
   node.onsubmit = async (event) => {
     event.preventDefault()
     error.hidden = true
     submit.disabled = true
+    submit.textContent = BUSY[submitText] ?? 'Working…'
+    node.setAttribute('aria-busy', 'true')
+    // The values are read before the fields lock, since a read-only field still sends its value.
+    const data = new FormData(node)
+    for (const input of inputs()) input.readOnly = true
     try {
-      await action(new FormData(node))
+      await action(data)
     } catch (problem) {
       error.textContent = problem instanceof ApiError ? problem.message : 'Something went wrong. Try again.'
       error.hidden = false
     } finally {
       submit.disabled = false
+      submit.textContent = submitText
+      node.removeAttribute('aria-busy')
+      for (const input of inputs()) input.readOnly = false
     }
   }
   return node

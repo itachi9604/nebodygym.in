@@ -26,12 +26,33 @@ export interface Session {
   username: string
 }
 
+/** Why a request failed: on this device's side (`offline`), the server's side (`unavailable`), or an answer from the server. */
+export type Problem = 'offline' | 'unavailable' | 'answer'
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly problem: Problem = 'answer',
   ) {
     super(message)
+  }
+}
+
+const OFFLINE = new ApiError(0, 'You are offline. Check your internet connection and try again.', 'offline')
+const UNAVAILABLE = new ApiError(0, 'The sync server is not available right now. Your progress is safe on this device; try again in a little while.', 'unavailable')
+
+/**
+ * The server did not answer. Whose side is it on? If this site itself still loads, the device is online and the
+ * server (the phone, its connection, or Dukoi) is down. A quick request to our own site tells which.
+ */
+async function whyUnreachable() {
+  if (!navigator.onLine) return OFFLINE
+  try {
+    const ping = await fetch(new URL(`manifest.webmanifest?ping=${Date.now()}`, location.href), { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    return ping.ok ? UNAVAILABLE : OFFLINE
+  } catch {
+    return OFFLINE
   }
 }
 
@@ -61,7 +82,13 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'Cannot reach the sync server. Check your connection and try again.')
+    // Also what a browser reports when Cloudflare answers for a server that is down: its error page has no
+    // permission headers for this site, so the browser hides it as a failed request.
+    throw await whyUnreachable()
+  }
+  // Cloudflare's own errors when it cannot reach the phone (bad gateway, not running, tunnel down).
+  if ([502, 503, 504, 520, 521, 522, 523, 524, 530].includes(response.status) && !response.headers.get('content-type')?.includes('application/json')) {
+    throw UNAVAILABLE
   }
   const data = (await response.json().catch(() => ({}))) as { error?: string } & T
   if (!response.ok) {
@@ -154,7 +181,7 @@ function apply(items: Items) {
 
 // ---- Syncing ----
 
-export type SyncState = 'idle' | 'syncing' | 'offline' | 'error'
+export type SyncState = 'idle' | 'syncing' | 'offline' | 'unavailable' | 'error'
 let state: SyncState = 'idle'
 let running: Promise<void> | null = null
 let again = false
@@ -181,7 +208,7 @@ export function syncNow(): Promise<void> {
       localStorage.setItem(LAST, String(Date.now()))
       state = 'idle'
     } catch (error) {
-      state = error instanceof ApiError && error.status === 0 ? 'offline' : 'error'
+      state = error instanceof ApiError && error.problem !== 'answer' ? error.problem : 'error'
       if (!(error instanceof ApiError)) console.error(error)
     } finally {
       running = null
@@ -215,10 +242,11 @@ interface SignedIn {
   recovery?: string
 }
 
-async function start(result: SignedIn) {
+function start(result: SignedIn) {
   keepSession({ token: result.token, username: result.username })
-  // What is on this device joins the account: nothing is lost on either side.
-  await syncNow()
+  // What is on this device joins the account: nothing is lost on either side. The first sync runs in the
+  // background, so the window can close at once; the account box shows "Syncing…" meanwhile.
+  void syncNow()
   return result
 }
 
