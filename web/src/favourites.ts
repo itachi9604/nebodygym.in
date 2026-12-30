@@ -1,5 +1,7 @@
 // Favourite exercises, kept on this device.
 
+import { notifyChange } from './changes'
+
 const KEY = 'favourites'
 
 function read(): string[] {
@@ -23,6 +25,11 @@ export function isFavourite(id: string) {
 export function toggleFavourite(id: string) {
   const list = read()
   const on = !list.includes(id)
-  localStorage.setItem(KEY, JSON.stringify(on ? [...list, id] : list.filter((x) => x !== id)))
+  writeFavourites(on ? [...list, id] : list.filter((x) => x !== id))
   return on
+}
+
+export function writeFavourites(list: string[]) {
+  localStorage.setItem(KEY, JSON.stringify([...new Set(list)]))
+  notifyChange()
 }

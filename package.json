@@ -2,7 +2,7 @@
   "name": "nebodygym.in",
   "private": true,
   "license": "MIT",
-  "description": "682 exercises in 3D, with players for the web, iPhone and Android.",
+  "description": "nebodygym.in: 682 exercises in 3D, with plans for the gym, home and office, progress tracking and sync.",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -11,9 +11,10 @@
     "dev": "vite web",
     "build": "tsc --noEmit && vite build web",
     "preview": "vite preview web",
-    "lint": "eslint web tools",
+    "lint": "eslint web tools server",
     "test": "vitest run --root web",
-    "check": "npm run lint && npm test && npm run build"
+    "check": "npm run lint && npm test && npm run test:server && npm run build",
+    "test:server": "node --test server/server.test.js"
   },
   "dependencies": {
     "@fontsource-variable/roboto-mono": "^6.0.1",

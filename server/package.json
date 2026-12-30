@@ -1,0 +1,14 @@
+{
+  "name": "nebodygym-api",
+  "private": true,
+  "description": "Accounts and sync for nebodygym.in. Runs on a phone with Dukoi.",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
