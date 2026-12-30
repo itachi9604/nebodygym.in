@@ -18,7 +18,7 @@ Turn the body, slow it down, look at one muscle, or switch between the correct f
 
 Every movement is [written as code](motions), without videos or motion capture. [PROVENANCE.md](PROVENANCE.md) says where each part comes from.
 
-This site is based on [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Cihat Aykaş, used under the MIT license.
+This site is 3d models from [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises) by Cihat Aykaş, used under the MIT license.
 
 ## Run it
 
