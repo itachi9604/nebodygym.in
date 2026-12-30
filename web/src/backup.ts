@@ -1,7 +1,7 @@
 // A backup file of everything the app keeps on this device: the history, the weights, the favourites and two settings.
 // Importing merges: what is on the device already stays, and the file only adds to it.
 
-import { favourites } from './favourites'
+import { favourites, writeFavourites } from './favourites'
 import { dayKey, readBody, readLog, readWeights, writeBody, writeLog, writeWeights, type BodyWeights, type Log, type Weights } from './progress'
 
 const APP = 'nebodygym.in'
@@ -110,7 +110,7 @@ export function applyBackup({ backup }: Plan) {
   for (const [day, list] of Object.entries(backup.weights)) weights[day] = { ...list, ...weights[day] }
   writeWeights(weights)
   writeBody({ ...backup.body, ...readBody() })
-  localStorage.setItem('favourites', JSON.stringify([...new Set([...favourites(), ...backup.favourites])]))
+  writeFavourites([...favourites(), ...backup.favourites])
   // Settings only fill in what this device has not chosen yet.
   for (const key of ['place', 'sex'] as const) {
     const value = backup.settings[key]

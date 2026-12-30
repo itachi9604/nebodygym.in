@@ -1,6 +1,8 @@
 // A training log that stays on this device: which exercises were done on which day, and with what weight.
 // Nothing is ever removed on its own; the history stays until the user clears it.
 
+import { notifyChange } from './changes'
+
 const KEY = 'log'
 /** The weights, by day and exercise, in kilograms. Kept apart, so that older logs still read. */
 const WEIGHTS = 'weights'
@@ -20,8 +22,14 @@ function readJson<T extends object>(key: string, empty: T): T {
 
 export const readLog = () => readJson<Log>(KEY, {})
 export const readWeights = () => readJson<Weights>(WEIGHTS, {})
-export const writeLog = (log: Log) => localStorage.setItem(KEY, JSON.stringify(log))
-export const writeWeights = (weights: Weights) => localStorage.setItem(WEIGHTS, JSON.stringify(weights))
+export const writeLog = (log: Log) => {
+  localStorage.setItem(KEY, JSON.stringify(log))
+  notifyChange()
+}
+export const writeWeights = (weights: Weights) => {
+  localStorage.setItem(WEIGHTS, JSON.stringify(weights))
+  notifyChange()
+}
 
 /** The local date, not the UTC one, so that a late workout counts for the right day. */
 export const dayKey = (date = new Date()) =>
@@ -109,7 +117,10 @@ export function months() {
 const BODY = 'bodyweight'
 export type BodyWeights = Record<string, number>
 export const readBody = () => readJson<BodyWeights>(BODY, {})
-export const writeBody = (body: BodyWeights) => localStorage.setItem(BODY, JSON.stringify(body))
+export const writeBody = (body: BodyWeights) => {
+  localStorage.setItem(BODY, JSON.stringify(body))
+  notifyChange()
+}
 
 /** Records the body weight of a day, or removes it with null. */
 export function setBodyWeight(kg: number | null, day = dayKey()) {
@@ -131,4 +142,5 @@ export function clearLog() {
   localStorage.removeItem(KEY)
   localStorage.removeItem(WEIGHTS)
   localStorage.removeItem(BODY)
+  notifyChange()
 }

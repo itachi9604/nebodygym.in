@@ -13,3 +13,7 @@ local.properties
 android/**/build
 __pycache__
 out
+# Local databases from running the accounts server
+*.db
+*.db-shm
+*.db-wal

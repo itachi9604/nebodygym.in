@@ -4,7 +4,10 @@ import { registerWorker } from './offline'
 import { favourites, isFavourite, toggleFavourite } from './favourites'
 import { DESK_BREAK, PLACES, fits, type Place } from './places'
 import { PLAN, dayName, groupsOf, pickPlan } from './plan'
+import { syncNow } from './account'
+import { renderSyncBox } from './account-view'
 import { applyBackup, exportBackup, readBackup } from './backup'
+import { SYNCED } from './changes'
 import { drawWeightChart } from './chart'
 import { clearLog, dayDate, dayKey, daysInYear, doneToday, exercisesOn, months, readLog, setBodyWeight, setWeight, streak, toggleDone, weighIns, weightOn, yearStart } from './progress'
 import { ExercisePlayer, type Mistake, type Sex } from './player'
@@ -294,6 +297,7 @@ const longDate = (day: string) => dayDate(day).toLocaleDateString(undefined, { w
 
 /** Fills the progress window: counts, the last twelve months, a month calendar, and the exercises of the chosen day. */
 function report() {
+  renderSyncBox()
   const today = dayKey()
   const log = readLog()
   const stat = (value: number, label: string) => {
@@ -584,6 +588,15 @@ $<HTMLInputElement>('import-file').onchange = async (event) => {
   if (onlyFavourites) list()
 }
 
+// After a sync the lists, ticks, hearts and the progress window show what came in.
+addEventListener(SYNCED, () => {
+  renderSyncBox()
+  if (!exercises.length) return
+  marks()
+  if (onlyFavourites) list()
+  if (progress.open) report()
+})
+
 function choose(next: Place) {
   showFavourites(false)
   place = next
@@ -677,6 +690,8 @@ fetch(`${import.meta.env.BASE_URL}catalog.json`)
   .then((all: Omit<Exercise, 'level'>[]) => {
     exercises = all.map((e) => ({ ...e, level: levelOf(e) }))
     choose(place)
+    // Signed in on this device: bring in what changed elsewhere.
+    void syncNow()
     return open()
   })
   .catch((error) => {
