@@ -4,7 +4,9 @@ import { registerWorker } from './offline'
 import { favourites, isFavourite, toggleFavourite } from './favourites'
 import { DESK_BREAK, PLACES, fits, type Place } from './places'
 import { PLAN, dayName, groupsOf, pickPlan } from './plan'
-import { clearLog, doneToday, setWeight, streak, toggleToday, today, week, weightToday } from './progress'
+import { applyBackup, exportBackup, readBackup } from './backup'
+import { drawWeightChart } from './chart'
+import { clearLog, dayDate, dayKey, daysInYear, doneToday, exercisesOn, months, readLog, setBodyWeight, setWeight, streak, toggleDone, weighIns, weightOn, yearStart } from './progress'
 import { ExercisePlayer, type Mistake, type Sex } from './player'
 
 interface Exercise {
@@ -279,71 +281,203 @@ favsButton.onclick = () => {
 
 doneButton.onclick = () => {
   if (!current) return
-  toggleToday(current.id)
+  toggleDone(current.id)
   marks()
 }
 
-/** Fills the progress window: counts, the last seven days, and what was done today. */
+/** The day shown under the calendar, and the month the calendar shows. Both start at today when the window opens. */
+let picked = dayKey()
+let shownMonth = new Date()
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) => Object.assign(document.createElement(tag), props)
+const longDate = (day: string) => dayDate(day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** Fills the progress window: counts, the last twelve months, a month calendar, and the exercises of the chosen day. */
 function report() {
-  const done = today()
-  const days = week()
-  const most = Math.max(1, ...days.map((d) => d.count))
+  const today = dayKey()
+  const log = readLog()
   const stat = (value: number, label: string) => {
-    const box = document.createElement('div')
-    box.append(Object.assign(document.createElement('strong'), { textContent: String(value) }), Object.assign(document.createElement('span'), { textContent: label }))
+    const box = el('div')
+    box.append(el('strong', { textContent: String(value) }), el('span', { textContent: label }))
     return box
   }
-  $('stats').replaceChildren(
-    stat(done.length, 'done today'),
-    stat(streak(), 'day streak'),
-    stat(days.filter((d) => d.count).length, 'of last 7 days'),
-  )
-  $('days').replaceChildren(
-    ...days.map((d) => {
-      const column = document.createElement('div')
-      column.className = `${d.count ? 'some' : ''} ${d.today ? 'today' : ''}`
-      column.title = `${d.date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}: ${d.count}`
-      const bar = document.createElement('i')
-      bar.style.height = `${(100 * d.count) / most}%`
-      column.append(bar, d.date.toLocaleDateString(undefined, { weekday: 'narrow' }))
-      return column
+  $('stats').replaceChildren(stat(exercisesOn(today).length, 'done today'), stat(streak(), 'day streak'), stat(daysInYear(), 'days, past year'))
+
+  // Twelve months: a tap shows that month in the calendar.
+  const year = months()
+  const most = Math.max(1, ...year.map((m) => m.days))
+  $('months').replaceChildren(
+    ...year.map(({ first, days }) => {
+      const button = el('button', { className: days ? 'some' : '' })
+      button.title = `${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}: ${days} ${days === 1 ? 'day' : 'days'}`
+      button.setAttribute('aria-label', button.title)
+      button.setAttribute('aria-pressed', String(first.getFullYear() === shownMonth.getFullYear() && first.getMonth() === shownMonth.getMonth()))
+      const bar = el('i')
+      bar.style.height = `${(100 * days) / most}%`
+      button.append(bar, first.toLocaleDateString(undefined, { month: 'narrow' }))
+      button.onclick = () => {
+        shownMonth = first
+        report()
+      }
+      return button
     }),
   )
-  const items = done.map((id) => {
-    const item = document.createElement('li')
-    const undo = Object.assign(document.createElement('button'), { textContent: 'Undo' })
+
+  // The calendar of one month, Monday first. Days outside the last year, or still to come, cannot be chosen.
+  const first = new Date(shownMonth.getFullYear(), shownMonth.getMonth(), 1, 12)
+  $('month-name').textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const oldest = new Date(new Date().getFullYear(), new Date().getMonth() - 11, 1)
+  $<HTMLButtonElement>('month-back').disabled = first <= oldest
+  $<HTMLButtonElement>('month-next').disabled = first.getFullYear() === new Date().getFullYear() && first.getMonth() === new Date().getMonth()
+  const monday = new Date(2024, 0, 1, 12)
+  $('weekdays').replaceChildren(
+    ...Array.from({ length: 7 }, (_, i) => el('span', { textContent: new Date(monday.getTime() + i * 864e5).toLocaleDateString(undefined, { weekday: 'narrow' }) })),
+  )
+  const blanks = (first.getDay() + 6) % 7
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const from = yearStart()
+  const cells: HTMLElement[] = Array.from({ length: blanks }, () => el('span'))
+  for (let d = 1; d <= length; d++) {
+    const day = dayKey(new Date(first.getFullYear(), first.getMonth(), d, 12))
+    const count = log[day]?.length ?? 0
+    const button = el('button', { textContent: String(d) })
+    button.className = [count ? `l${count >= 6 ? 3 : count >= 3 ? 2 : 1}` : '', day === today ? 'now' : ''].join(' ')
+    button.disabled = day > today || day < from
+    button.setAttribute('aria-pressed', String(day === picked))
+    button.setAttribute('aria-label', `${longDate(day)}: ${count} ${count === 1 ? 'exercise' : 'exercises'}`)
+    button.onclick = () => {
+      picked = day
+      report()
+    }
+    cells.push(button)
+  }
+  $('dates').replaceChildren(...cells)
+
+  // The chosen day: its exercises, their weights, and a way to take one away.
+  $('day-title').textContent = picked === today ? 'Today' : longDate(picked)
+  const items = exercisesOn(picked).map((id) => {
+    const item = el('li')
+    const undo = el('button', { textContent: picked === today ? 'Undo' : 'Remove' })
     undo.onclick = () => {
-      toggleToday(id)
+      toggleDone(id, picked)
       marks()
     }
     const name = exercises.find((e) => e.id === id)?.name ?? id
-    const kg = weightToday(id)
-    const weight = Object.assign(document.createElement('button'), {
-      className: kg === undefined ? 'weight' : 'weight set',
-      textContent: kg === undefined ? 'Weight' : `${kg} kg`,
-    })
+    const kg = weightOn(id, picked)
+    const weight = el('button', { className: kg === undefined ? 'weight' : 'weight set', textContent: kg === undefined ? 'Weight' : `${kg} kg` })
     weight.setAttribute('aria-label', kg === undefined ? `Add weight for ${name}` : `Weight for ${name}: ${kg} kg. Change`)
-    weight.onclick = () => keypad(id, name)
-    item.append(weight, Object.assign(document.createElement('span'), { textContent: name }), undo)
+    weight.onclick = () => keypad(id, name, picked)
+    item.append(weight, el('span', { textContent: name }), undo)
     return item
   })
-  if (!items.length) items.push(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Nothing yet. Tap “Mark done” on an exercise when you finish it.' }))
+  if (!items.length)
+    items.push(
+      el('li', {
+        className: 'empty',
+        textContent: picked === today ? 'Nothing yet. Tap “Mark done” on an exercise when you finish it.' : 'No exercises on this day.',
+      }),
+    )
   $('today').replaceChildren(...items)
+  bodyReport()
+}
+
+/** The body weight: the latest weigh-in, the weigh-in of the day chosen in the calendar, and the graph when it is open. */
+function bodyReport() {
+  const all = weighIns()
+  const latest = all.at(-1)
+  const today = dayKey()
+  const shortDay = (day: string) => dayDate(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  $('body-latest').textContent = latest
+    ? `Latest: ${latest.kg} kg, ${latest.day === today ? 'today' : longDate(latest.day)}`
+    : 'No weigh-ins yet. Add your weight to follow it over time.'
+
+  // The chosen day: its weight with a way to take it out, or a note that there is none.
+  const chosen = all.find((w) => w.day === picked)
+  const row = el('li')
+  if (chosen) {
+    const remove = el('button', { textContent: 'Remove' })
+    remove.setAttribute('aria-label', `Remove the weight of ${longDate(picked)}, ${chosen.kg} kg`)
+    remove.onclick = () => {
+      setBodyWeight(null, picked)
+      bodyReport()
+    }
+    row.append(el('span', { textContent: picked === today ? 'Today' : shortDay(picked) }), el('strong', { textContent: `${chosen.kg} kg` }), remove)
+  } else if (picked !== today) {
+    row.className = 'empty'
+    row.textContent = `No weigh-in on ${shortDay(picked)}.`
+  }
+  $('body-list').replaceChildren(...(row.childNodes.length ? [row] : []))
+  const when = picked === today ? '' : ` for ${dayDate(picked).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`
+  $('body-add').textContent = chosen ? (picked === today ? 'Change today’s weight' : `Change weight${when}`) : `Add weight${when}`
+
+  if ($('body-view').hidden) return
+  if (all.length >= 2) drawWeightChart($('body-chart'), all.map(({ day, kg }) => ({ date: dayDate(day), kg })))
+  else $('body-chart').replaceChildren(el('p', { textContent: all.length ? 'Add one more weigh-in, on another day, to see the graph.' : 'No weigh-ins yet.' }))
+}
+
+$('body-graph').onclick = () => {
+  const open = $('body-view').hidden
+  $('body-view').hidden = !open
+  $('body-graph').setAttribute('aria-expanded', String(open))
+  $('body-graph').textContent = open ? 'Hide weight graph' : 'Show weight graph'
+  bodyReport()
+}
+$('body-add').onclick = () => bodyKeypad(picked)
+
+$('month-back').onclick = () => {
+  shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() - 1, 1, 12)
+  report()
+}
+$('month-next').onclick = () => {
+  shownMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + 1, 1, 12)
+  report()
 }
 
 const pad = $<HTMLDialogElement>('keypad')
 let typed = ''
 let weighing = ''
+let weighingDay = dayKey()
+/** The keypad enters either the weight lifted in an exercise or the body weight of today. */
+let padFor: 'exercise' | 'body' = 'exercise'
+
+/** The four quick choices under the number. */
+function suggest(kgs: number[]) {
+  const chips = $('suggest').querySelectorAll<HTMLButtonElement>('button')
+  chips.forEach((chip, i) => {
+    chip.dataset.kg = String(kgs[i])
+    chip.textContent = `${kgs[i]} kg`
+  })
+}
+
+/** Opens the keypad for the body weight of a day. The quick choices sit around the nearest earlier weigh-in. */
+function bodyKeypad(day = dayKey()) {
+  padFor = 'body'
+  weighingDay = day
+  const all = weighIns()
+  const todays = all.find((w) => w.day === day)
+  const last = (all.filter((w) => w.day <= day).at(-1) ?? all.at(-1))?.kg
+  typed = todays ? String(todays.kg) : ''
+  $('keypad-title').textContent = 'Your weight'
+  $('keypad-name').textContent = day === dayKey() ? `Today, ${dayDate(day).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}` : longDate(day)
+  suggest(last ? [last - 1, last - 0.5, last + 0.5, last + 1].map((kg) => Number(kg.toFixed(1))) : [50, 60, 70, 80])
+  $('kg-remove').hidden = !todays
+  showTyped()
+  pad.showModal()
+}
 
 /** The number on the keypad, at most 999.9 kg with one decimal. */
 function showTyped() {
   $('kg').textContent = `${typed || '0'} kg`
 }
 
-/** Opens the keypad for the weight of an exercise done today. */
-function keypad(id: string, name: string) {
+/** Opens the keypad for the weight of an exercise done on a day. */
+function keypad(id: string, name: string, day = dayKey()) {
+  padFor = 'exercise'
+  $('keypad-title').textContent = 'Weight'
+  suggest([1, 2.5, 5, 7.5])
   weighing = id
-  const kg = weightToday(id)
+  weighingDay = day
+  const kg = weightOn(id, day)
   typed = kg === undefined ? '' : String(kg)
   $('keypad-name').textContent = name
   $('kg-remove').hidden = kg === undefined
@@ -368,12 +502,14 @@ for (const chip of $('suggest').querySelectorAll<HTMLButtonElement>('button')) {
 }
 $('kg-save').onclick = () => {
   const kg = Number(typed)
-  setWeight(weighing, kg > 0 ? kg : null)
+  if (padFor === 'body') setBodyWeight(kg > 0 ? kg : null, weighingDay)
+  else setWeight(weighing, kg > 0 ? kg : null, weighingDay)
   pad.close()
   report()
 }
 $('kg-remove').onclick = () => {
-  setWeight(weighing, null)
+  if (padFor === 'body') setBodyWeight(null, weighingDay)
+  else setWeight(weighing, null, weighingDay)
   pad.close()
   report()
 }
@@ -386,6 +522,8 @@ pad.onclick = (event) => {
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 $('track').onclick = () => {
+  picked = dayKey()
+  shownMonth = new Date()
   report()
   // A one-time tip: shown until it is dismissed, and not inside the Home Screen app, which keeps its data.
   $('tip').hidden = !apple || installed || localStorage.getItem('tip') === 'seen'
@@ -404,6 +542,46 @@ $('clear').onclick = () => {
   if (!confirm('Delete your whole training history on this device?')) return
   clearLog()
   marks()
+}
+
+/** Saves the backup file. On a phone the share sheet offers Files, iCloud Drive or a message; elsewhere it downloads. */
+$('export').onclick = async () => {
+  const { name, text } = exportBackup()
+  const file = new File([text], name, { type: 'application/json' })
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'nebodygym backup' })
+      return
+    } catch (error) {
+      // Closing the share sheet is not an error; anything else falls back to a download.
+      if (error instanceof DOMException && error.name === 'AbortError') return
+    }
+  }
+  const link = el('a', { href: URL.createObjectURL(file), download: name })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+}
+
+$('import').onclick = () => $<HTMLInputElement>('import-file').click()
+$<HTMLInputElement>('import-file').onchange = async (event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const plan = readBackup(await file.text())
+  if (!plan) return alert('This file is not a nebodygym backup.')
+  if (!plan.entries && !plan.weights && !plan.body && !plan.favourites) return alert('Everything in this backup is on this device already.')
+  const parts = [
+    plan.entries && `${plan.entries} logged ${plan.entries === 1 ? 'exercise' : 'exercises'}${plan.days ? ` on ${plan.days} new ${plan.days === 1 ? 'day' : 'days'}` : ''}`,
+    plan.weights && `${plan.weights} exercise ${plan.weights === 1 ? 'weight' : 'weights'}`,
+    plan.body && `${plan.body} ${plan.body === 1 ? 'weigh-in' : 'weigh-ins'}`,
+    plan.favourites && `${plan.favourites} ${plan.favourites === 1 ? 'favourite' : 'favourites'}`,
+  ].filter(Boolean)
+  if (!confirm(`Add ${parts.join(', ')} from this backup? What is on this device now stays.`)) return
+  applyBackup(plan)
+  marks()
+  report()
+  if (onlyFavourites) list()
 }
 
 function choose(next: Place) {

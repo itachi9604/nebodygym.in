@@ -101,11 +101,37 @@
         <button id="tip-ok">Got it</button>
       </div>
       <div id="stats"></div>
-      <div id="days" aria-label="The last seven days"></div>
-      <h3>Today</h3>
+      <div id="months" role="group" aria-label="Days trained in the last twelve months"></div>
+      <div id="calendar">
+        <div id="month-bar">
+          <button id="month-back" aria-label="Previous month">‹</button>
+          <strong id="month-name"></strong>
+          <button id="month-next" aria-label="Next month">›</button>
+        </div>
+        <div id="weekdays" aria-hidden="true"></div>
+        <div id="dates" role="group" aria-label="Days of the month"></div>
+      </div>
+      <h3 id="day-title">Today</h3>
       <ul id="today"></ul>
+      <section id="body" aria-labelledby="body-title">
+        <h3 id="body-title">Your weight</h3>
+        <p id="body-latest"></p>
+        <ul id="body-list" aria-label="Weigh-in of the chosen day"></ul>
+        <div id="body-actions">
+          <button id="body-add">Add weight</button>
+          <button id="body-graph" aria-expanded="false" aria-controls="body-view">Show weight graph</button>
+        </div>
+        <div id="body-view" hidden>
+          <div id="body-chart"></div>
+        </div>
+      </section>
       <footer>
         <p>Saved only on this device.</p>
+        <div id="backup">
+          <button id="export">Export backup</button>
+          <button id="import">Import backup</button>
+          <input id="import-file" type="file" accept="application/json,.json" hidden />
+        </div>
         <button id="clear">Clear history</button>
       </footer>
     </dialog>
