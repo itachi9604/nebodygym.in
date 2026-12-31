@@ -14,7 +14,7 @@ const SESSION = 'account'
 const ITEMS = 'syncItems'
 const LAST = 'syncedAt'
 
-type Value = string[] | Record<string, number> | number | true
+type Value = string[] | Record<string, number> | number | true | string
 interface Item {
   t: number
   v: Value | null
@@ -108,6 +108,9 @@ function localValues(): Record<string, Value> {
   for (const [day, list] of Object.entries(readWeights())) if (Object.keys(list).length) values[`w:${day}`] = list
   for (const [day, kg] of Object.entries(readBody())) values[`b:${day}`] = kg
   for (const id of favourites()) values[`fav:${id}`] = true
+  // The body, once chosen by hand. Not before, so a new device does not overwrite the account's choice.
+  const sex = localStorage.getItem('sexChoice')
+  if (sex === 'male' || sex === 'female') values['set:sex'] = sex
   return values
 }
 
@@ -169,6 +172,10 @@ function apply(items: Items) {
     else if (kind === 'w' && typeof v === 'object' && !Array.isArray(v)) weights[rest] = v as Record<string, number>
     else if (kind === 'b' && typeof v === 'number') body[rest] = v
     else if (kind === 'fav' && v === true) favs.push(rest)
+    else if (key === 'set:sex' && (v === 'male' || v === 'female') && localStorage.getItem('sexChoice') !== v) {
+      localStorage.setItem('sexChoice', v)
+      localStorage.setItem('sex', v)
+    }
   }
   // Favourites keep the order this device had, with new ones after.
   const order = favourites().filter((id) => favs.includes(id))

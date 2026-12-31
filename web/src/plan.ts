@@ -1,4 +1,4 @@
-/** A six day split. Each day trains two groups; the first gets up to four exercises, the second up to three. */
+/** Week plans. Each day trains a few muscle groups, each with a number of exercises. */
 export interface Group {
   label: string
   /** Muscle names from catalog.json. */
@@ -8,11 +8,21 @@ export interface Group {
   prefer: string[]
 }
 export interface Day {
+  /** The day of the week: mon … sat. */
   id: string
   label: string
-  groups: [Group, Group]
+  /** A short name for the day, when the list of groups would be too long ("Upper body"). */
+  title?: string
+  groups: Group[]
   /** Other groups for a workout at home, where some muscles cannot be trained without equipment. */
-  home?: [Group, Group]
+  home?: Group[]
+}
+export interface Plan {
+  id: string
+  name: string
+  /** One line about the plan, after the days per week. */
+  about: string
+  days: Day[]
 }
 
 const PREFER: Record<string, string> = {
@@ -45,7 +55,7 @@ const group = (label: string, muscles: string[], count: number): Group => ({
   prefer: PREFER[label]?.split(' ') ?? [],
 })
 
-export const PLAN: Day[] = [
+const TWO_A_DAY: Day[] = [
   { id: 'mon', label: 'Mon', groups: [group('Chest', ['Chest'], 4), group('Triceps', ['Triceps'], 3)] },
   { id: 'tue', label: 'Tue', groups: [group('Back', ['Lats', 'Upper Back', 'Traps'], 4), group('Biceps', ['Biceps'], 3)] },
   { id: 'wed', label: 'Wed', groups: [group('Quads', ['Quads'], 4), group('Calves', ['Calves'], 3)] },
@@ -63,10 +73,98 @@ export const PLAN: Day[] = [
   },
 ]
 
+const PUSH_PULL_LEGS: Day[] = [
+  {
+    id: 'mon',
+    label: 'Mon',
+    title: 'Push',
+    groups: [group('Chest', ['Chest'], 3), group('Shoulders', ['Front Delts', 'Side Delts'], 2), group('Triceps', ['Triceps'], 2)],
+  },
+  {
+    id: 'wed',
+    label: 'Wed',
+    title: 'Pull',
+    groups: [group('Back', ['Lats', 'Upper Back', 'Traps'], 4), group('Biceps', ['Biceps'], 2), group('Rear delts', ['Rear Delts'], 1)],
+  },
+  {
+    id: 'fri',
+    label: 'Fri',
+    title: 'Legs',
+    groups: [group('Quads', ['Quads'], 3), group('Hamstrings', ['Hamstrings'], 2), group('Glutes', ['Glutes'], 1), group('Calves', ['Calves'], 1)],
+  },
+]
+
+const upper = (id: string, label: string): Day => ({
+  id,
+  label,
+  title: 'Upper body',
+  groups: [
+    group('Chest', ['Chest'], 2),
+    group('Back', ['Lats', 'Upper Back'], 2),
+    group('Shoulders', ['Front Delts', 'Side Delts', 'Rear Delts'], 1),
+    group('Biceps', ['Biceps'], 1),
+    group('Triceps', ['Triceps'], 1),
+  ],
+})
+const lower = (id: string, label: string): Day => ({
+  id,
+  label,
+  title: 'Lower body',
+  groups: [group('Quads', ['Quads'], 2), group('Hamstrings', ['Hamstrings'], 2), group('Glutes', ['Glutes'], 1), group('Calves', ['Calves'], 1), group('Abs', ['Core', 'Obliques'], 1)],
+})
+
+const full = (id: string, label: string): Day => ({
+  id,
+  label,
+  title: 'Full body',
+  groups: [
+    group('Quads', ['Quads'], 1),
+    group('Hamstrings', ['Hamstrings'], 1),
+    group('Chest', ['Chest'], 1),
+    group('Back', ['Lats', 'Upper Back'], 1),
+    group('Shoulders', ['Front Delts', 'Side Delts'], 1),
+    group('Biceps', ['Biceps'], 1),
+    group('Abs', ['Core', 'Obliques'], 1),
+  ],
+})
+
+export const PLANS: Plan[] = [
+  { id: 'two-a-day', name: 'Two muscles a day', about: 'Two muscle groups each day.', days: TWO_A_DAY },
+  { id: 'push-pull-legs', name: 'Push / Pull / Legs', about: 'Push, pull and legs each get their own day.', days: PUSH_PULL_LEGS },
+  { id: 'upper-lower', name: 'Upper / Lower', about: 'Upper body twice, lower body twice.', days: [upper('mon', 'Mon'), lower('tue', 'Tue'), upper('thu', 'Thu'), lower('fri', 'Fri')] },
+  { id: 'full-body', name: 'Full body', about: 'Three sessions, the whole body each time.', days: [full('mon', 'Mon'), full('wed', 'Wed'), full('fri', 'Fri')] },
+]
+
+/** The plan with this id, or the first one. */
+export const planById = (id: string | null) => PLANS.find((p) => p.id === id) ?? PLANS[0]
+
+const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+/** The day of the plan on a date, or undefined on a rest day. */
+export const dayOn = (plan: Plan, date = new Date()) => plan.days.find((d) => d.id === WEEK[date.getDay()])
+
+/** The next training day after a date, with its date. */
+export function nextDay(plan: Plan, date = new Date()) {
+  for (let i = 1; i <= 7; i++) {
+    const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + i, 12)
+    const day = dayOn(plan, next)
+    if (day) return { day, date: next }
+  }
+  return { day: plan.days[0], date }
+}
+
+/** Training days from a date to the end of its week (Sunday), the date included. */
+export function daysLeft(plan: Plan, date = new Date()) {
+  const index = (date.getDay() + 6) % 7
+  return plan.days.filter((d) => (WEEK.indexOf(d.id) + 6) % 7 >= index).length
+}
+
 /** The groups of a day at a place. */
 export const groupsOf = (d: Day, home = false) => (home && d.home) || d.groups
 
-export const dayName = (d: Day, home = false) => `${d.label}: ${groupsOf(d, home).map((g) => g.label).join(' + ')}`
+/** "Fri: Hamstrings + Glutes", or "Mon: Upper body". */
+export const dayTitle = (d: Day, home = false) => d.title ?? groupsOf(d, home).map((g) => g.label).join(' + ')
+export const dayName = (d: Day, home = false) => `${d.label}: ${dayTitle(d, home)}`
 
 interface Pickable {
   id: string
@@ -92,13 +190,13 @@ const movement = (name: string) => name.toLowerCase().replace(TOOLS, ' ').replac
  * The hand picked list of a group comes first. If the level leaves too few of them, the main muscle of an exercise is its first one. When a group has several muscles, they take turns,
  * so a shoulder day gets front, side and rear delts. No exercise is used on two days.
  */
-export function pickPlan<T extends Pickable>(pool: T[], level = '', home = false): Map<string, { group: Group; exercises: T[] }[]> {
+export function pickPlan<T extends Pickable>(plan: Plan, pool: T[], level = '', home = false): Map<string, { group: Group; exercises: T[] }[]> {
   // Exercises of the chosen level go first; the easier ones that are also in the pool come after them.
   const first = <X extends Pickable>(list: X[]) => [...list].sort((a, b) => Number(a.level !== level) - Number(b.level !== level))
   const used = new Set<string>()
-  const plan = new Map<string, { group: Group; exercises: T[] }[]>()
-  for (const day of PLAN) {
-    plan.set(
+  const picked = new Map<string, { group: Group; exercises: T[] }[]>()
+  for (const day of plan.days) {
+    picked.set(
       day.id,
       groupsOf(day, home).map((g) => {
         const fit = (e: T, m: string) =>
@@ -134,5 +232,5 @@ export function pickPlan<T extends Pickable>(pool: T[], level = '', home = false
       }),
     )
   }
-  return plan
+  return picked
 }

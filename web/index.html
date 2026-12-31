@@ -18,9 +18,74 @@
   </head>
   <body>
     <div id="scrim" hidden></div>
+    <section id="home" aria-labelledby="home-hello" hidden>
+      <div class="home-wrap">
+        <header class="home-top">
+          <div class="brand"><img src="apple-touch-icon.png" alt="" width="34" height="34" /><span>nebodygym.in</span></div>
+          <div class="home-right">
+            <span id="home-date"></span>
+            <button id="home-me" type="button" aria-label="Sign in">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="home-greet">
+          <h2 id="home-hello">Good morning</h2>
+          <p id="home-sub"></p>
+          <button id="where" type="button" aria-label="Change where you work out and your level">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            <span id="where-text"></span><em>Change</em>
+          </button>
+        </div>
+        <div class="home-grid">
+          <div class="home-col">
+            <section class="card" aria-labelledby="find-title">
+              <h3 id="find-title">Find an exercise</h3>
+              <input id="home-search" type="search" placeholder="Search 682 exercises" aria-label="Search exercises" autocomplete="off" enterkeyhint="search" />
+              <ul id="home-results" aria-label="Search results"></ul>
+              <div class="tabs" role="tablist" aria-label="Quick picks">
+                <button type="button" role="tab" data-tab="favourites">★ Favourites</button><button type="button" role="tab" data-tab="recent">Recent</button>
+              </div>
+              <div id="home-chips" class="home-chips"></div>
+              <button id="explore" type="button" class="wide">Explore all exercises</button>
+            </section>
+            <section class="card" aria-labelledby="plan-title">
+              <h3 id="plan-title">Your plan</h3>
+              <div id="plan-row" class="plan">
+                <span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></span>
+                <span><b id="plan-name"></b><small id="plan-about"></small></span>
+              </div>
+              <div id="plan-today" class="today-line"></div>
+              <div class="pair-buttons">
+                <button id="change-plan" type="button">Change plan</button>
+                <button id="continue" type="button" class="primary">Continue this plan</button>
+              </div>
+            </section>
+          </div>
+          <div class="home-col">
+            <section class="card" aria-labelledby="home-progress-title">
+              <h3 id="home-progress-title">Your progress</h3>
+              <div id="home-stats" class="home-stats"></div>
+              <div id="home-week" class="home-week" role="img"></div>
+              <button id="home-track" type="button" class="wide">Track your progress</button>
+            </section>
+            <section class="card" aria-labelledby="home-weight-title">
+              <h3 id="home-weight-title">Your weight</h3>
+              <div id="home-weight"></div>
+              <div id="home-chart"></div>
+              <div class="pair-buttons">
+                <button id="home-add" type="button" class="primary">+ Add weight</button>
+                <button id="home-weights" type="button">See all</button>
+              </div>
+            </section>
+          </div>
+        </div>
+        <p id="home-sync"></p>
+      </div>
+    </section>
     <aside id="library">
       <header>
-        <h1>nebodygym.in</h1>
+        <h1><button id="logo" type="button" aria-label="nebodygym.in, start screen" title="Start screen">nebodygym.in</button></h1>
         <div id="place" class="segments" role="group" aria-label="Where am I working out?">
           <button data-place="gym">Gym</button><button data-place="home">Home</button><button data-place="office">Office</button>
         </div>
@@ -31,7 +96,7 @@
           <option value="intermediate">Intermediate</option>
           <option value="advanced">Advanced</option>
         </select>
-        <select id="day" aria-label="Day of the plan"><option value="">All days</option></select>
+        <select id="day" aria-label="Day of the plan"></select>
         <select id="muscle" aria-label="Muscle"><option value="">All muscles</option></select>
         <p id="count" role="status"></p>
         <div id="actions">
@@ -62,8 +127,18 @@
           <h2 id="name"></h2>
           <div id="muscles" class="chips" role="group" aria-label="Working muscles"></div>
         </div>
-        <div id="sex" class="pair" role="group" aria-label="Body">
-          <button data-sex="male">Male</button><button data-sex="female">Female</button>
+        <div id="corner">
+          <button id="corner-home" class="round" aria-label="Start screen" title="Start screen" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></button>
+          <button id="corner-menu" class="round" aria-label="Body and start screen" title="More" aria-expanded="false" aria-controls="corner-pop">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
+          <div id="corner-pop" hidden>
+            <p class="field-label">Body</p>
+            <div id="sex" class="pair" role="group" aria-label="Body">
+              <button data-sex="male">Male</button><button data-sex="female">Female</button>
+            </div>
+            <button id="pop-home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Start screen</button>
+          </div>
         </div>
       </div>
       <p id="message" role="alert" hidden></p>
@@ -168,6 +243,28 @@
         <button id="kg-remove">Remove</button>
         <button id="kg-save">Save</button>
       </footer>
+    </dialog>
+    <dialog id="where-dialog" class="small-dialog" aria-labelledby="where-title">
+      <header>
+        <h2 id="where-title" tabindex="-1" autofocus>Where and level</h2>
+        <button class="x" data-close aria-label="Close">✕</button>
+      </header>
+      <p class="field-label">Where are you working out?</p>
+      <div class="segments" role="group" aria-label="Where am I working out?">
+        <button data-place="gym">Gym</button><button data-place="home">Home</button><button data-place="office">Office</button>
+      </div>
+      <p class="field-label">Level</p>
+      <div class="segments levels" role="group" aria-label="Level">
+        <button data-level="">All</button><button data-level="beginner">Beginner</button><button data-level="intermediate">Intermediate</button><button data-level="advanced">Advanced</button>
+      </div>
+      <button class="primary wide" data-close>Done</button>
+    </dialog>
+    <dialog id="plans-dialog" class="small-dialog" aria-labelledby="plans-title">
+      <header>
+        <h2 id="plans-title" tabindex="-1" autofocus>Change plan</h2>
+        <button class="x" data-close aria-label="Close">✕</button>
+      </header>
+      <ul id="plans"></ul>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

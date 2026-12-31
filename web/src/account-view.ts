@@ -50,6 +50,50 @@ export function renderSyncBox() {
   actions.replaceChildren(button('Sync now', () => void syncNow()), button('Account', () => open('manage')))
 }
 
+/** One line for the start screen: who is signed in and how the sync went. */
+export function syncLine() {
+  const me = session()
+  if (!me) return 'Not signed in · your progress stays on this device'
+  const state = syncState()
+  const when = lastSynced()
+  const line =
+    state === 'syncing'
+      ? 'syncing…'
+      : state === 'offline'
+        ? 'offline, will sync later'
+        : state === 'unavailable' || state === 'error'
+          ? 'sync paused, will retry'
+          : when
+            ? `synced ${ago(when)}`
+            : 'not synced yet'
+  return `Signed in as ${me.username} · ${line}`
+}
+
+/** The body shown in the player. main.ts fills these in. */
+type Body = 'male' | 'female'
+export const bodyChoice: { get: () => Body; set: (sex: Body) => void } = { get: () => 'male', set: () => {} }
+
+/** Male and female, as two buttons, for the account window. */
+function bodyPicker() {
+  const pair = el('div', { className: 'pair' })
+  pair.setAttribute('role', 'group')
+  pair.setAttribute('aria-label', 'Body')
+  const draw = () => {
+    pair.replaceChildren(
+      ...(['male', 'female'] as const).map((sex) => {
+        const b = button(sex === 'male' ? 'Male' : 'Female', () => {
+          bodyChoice.set(sex)
+          draw()
+        })
+        b.setAttribute('aria-pressed', String(bodyChoice.get() === sex))
+        return b
+      }),
+    )
+  }
+  draw()
+  return el('div', { className: 'body-choice' }, el('span', { textContent: 'Body' }), pair)
+}
+
 type View = 'login' | 'signup' | 'recover' | 'manage' | 'password' | 'delete'
 
 /** Opens the account window on a view. */
@@ -204,6 +248,7 @@ function show(view: View) {
     title.textContent = 'Account'
     body().replaceChildren(
       el('p', {}, 'Signed in as ', el('strong', { textContent: me.username })),
+      bodyPicker(),
       el(
         'div',
         { className: 'stack' },
