@@ -233,23 +233,29 @@ const routes = {
   'POST /sync': (request, body) => sync(signedIn(request), body),
 }
 
-const server = createServer(async (request, response) => {
+/** The path of a request, or a 400 for an address that cannot be read (like `//`), which would otherwise throw. */
+function pathOf(request) {
+  const url = request.url ?? '/'
+  if (!URL.canParse(url, 'http://localhost')) throw new Problem(400, 'That request address is not valid.')
+  return new URL(url, 'http://localhost').pathname
+}
+
+async function handle(request, response) {
   const origin = request.headers.origin
-  // A browser asks first whether it may call; only the listed sites may.
-  if (request.method === 'OPTIONS') {
-    if (!origin || !ORIGINS.has(origin)) return send(response, 403, { error: 'This site may not call this server.' })
-    response.writeHead(204, {
-      'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Methods': 'GET, POST',
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Max-Age': '86400',
-      Vary: 'Origin',
-    })
-    return response.end()
-  }
-  const path = new URL(request.url ?? '/', 'http://localhost').pathname
-  const route = routes[`${request.method} ${path}`]
   try {
+    // A browser asks first whether it may call; only the listed sites may.
+    if (request.method === 'OPTIONS') {
+      if (!origin || !ORIGINS.has(origin)) throw new Problem(403, 'This site may not call this server.')
+      response.writeHead(204, {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'GET, POST',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin',
+      })
+      return response.end()
+    }
+    const route = routes[`${request.method} ${pathOf(request)}`]
     if (origin && !ORIGINS.has(origin)) throw new Problem(403, 'This site may not call this server.')
     if (!route) throw new Problem(404, 'There is nothing here.')
     const body = request.method === 'POST' ? await readJson(request) : {}
@@ -259,6 +265,16 @@ const server = createServer(async (request, response) => {
     console.error(error)
     send(response, 500, { error: 'Something went wrong on the server. Try again in a moment.' }, origin)
   }
+}
+
+// The last safety net: nothing a request does may stop the server. An error that escapes the handler
+// (for example while sending the answer) is logged, and the request gets a 500 if it has no answer yet.
+const server = createServer((request, response) => {
+  handle(request, response).catch((error) => {
+    console.error(error)
+    if (response.headersSent) return response.destroy()
+    send(response, 500, { error: 'Something went wrong on the server. Try again in a moment.' })
+  })
 })
 
 server.listen(PORT, HOST, () => console.log(`nebodygym accounts listening on ${HOST}:${PORT}, data in ${DATA_DIR}`))

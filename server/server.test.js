@@ -1,5 +1,6 @@
 // Starts the real server on a temporary database and talks to it over HTTP.
 import { spawn } from 'node:child_process'
+import { request as httpRequest } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -167,6 +168,21 @@ describe('the server only answers nebodygym.in', () => {
     assert.equal(ok.headers.get('access-control-allow-origin'), ORIGIN)
     const preflight = await fetch(`${BASE}/sync`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } })
     assert.equal(preflight.status, 403)
+  })
+
+  test('an address that cannot be read gets a 400, and the server keeps running', async () => {
+    // fetch would tidy these up first, so they go out as they are.
+    const raw = (path) =>
+      new Promise((resolve, reject) => {
+        const req = httpRequest({ host: '127.0.0.1', port: PORT, path, headers: { Origin: ORIGIN } }, (res) => {
+          res.resume()
+          resolve(res.statusCode)
+        })
+        req.on('error', reject)
+        req.end()
+      })
+    for (const path of ['//', '\\\\', 'http://[']) assert.equal(await raw(path), 400, `for ${path}`)
+    assert.equal((await call('GET', '/')).status, 200)
   })
 
   test('a body over 1 MB is refused', async () => {
