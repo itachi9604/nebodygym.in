@@ -128,14 +128,24 @@ async function open() {
   press()
   marks()
   say('')
+  // A note on the 3D view while its files download. Only after a moment, so a saved exercise does not flash it.
+  clearTimeout(loadingTimer)
+  loadingTimer = window.setTimeout(() => ($('loading').hidden = false), 300)
   try {
     await player.load(next.id, sex, next.muscles.map((m) => m.share))
   } catch (error) {
     if (current !== next || (error instanceof DOMException && error.name === 'AbortError')) return
     console.error(error)
     say('This exercise could not be loaded. Check your connection and try again.')
+  } finally {
+    if (current === next) {
+      clearTimeout(loadingTimer)
+      $('loading').hidden = true
+    }
   }
 }
+
+let loadingTimer = 0
 
 function go(id: string) {
   location.hash = `${id}/${sex}`

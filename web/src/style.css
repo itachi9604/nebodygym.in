@@ -964,6 +964,40 @@ main {
 #scrim {
   display: none;
 }
+/* While the 3D files download: a quiet note in the middle of the 3D view. */
+#loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--quiet);
+  font-size: 14px;
+  pointer-events: none;
+}
+#loading[hidden] {
+  display: none;
+}
+#loading span {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading span {
+    animation: none;
+  }
+}
 #message {
   position: absolute;
   inset: 45% 20px auto;
