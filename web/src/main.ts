@@ -554,12 +554,14 @@ $('track').onclick = () => {
   // A one-time tip: shown until it is dismissed, and not inside the Home Screen app, which keeps its data.
   $('tip').hidden = !apple || installed || localStorage.getItem('tip') === 'seen'
   progress.showModal()
+  covered()
 }
 $('tip-ok').onclick = () => {
   localStorage.setItem('tip', 'seen')
   $('tip').hidden = true
 }
 $('close').onclick = () => progress.close()
+progress.addEventListener('close', covered)
 // A tap outside the window closes it.
 progress.onclick = (event) => {
   if (event.target === progress) progress.close()
@@ -680,6 +682,12 @@ function menu(show: boolean) {
   $('scrim').hidden = !show
   $('menu').setAttribute('aria-expanded', String(show))
   if (show) mark()
+  covered()
+}
+
+/** On a phone the menu and the progress window cover the 3D view: it stops drawing until they close. */
+function covered() {
+  player.hold(phone.matches && (document.body.classList.contains('menu') || progress.open))
 }
 
 $('menu').onclick = () => menu(!document.body.classList.contains('menu'))

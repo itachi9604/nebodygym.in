@@ -72,6 +72,12 @@ export class ExercisePlayer {
   private last = 0
   private clock = 0
   private running = true
+  /** A finger or mouse is turning or zooming the view: then every screen refresh is drawn, for a smooth feel. */
+  private dragging = false
+  /** When the last picture was drawn, to draw at most 30 a second while the exercise plays on its own. */
+  private drawnAt = 0
+  /** The view is covered (a menu over it): nothing is drawn until it is uncovered. Playing or paused stays as it was. */
+  private held = false
   private weights: Weights = { good: 1 }
   private change: { from: Weights; to: string; time: number } | null = null
   private move: { from: View; to: View; time: number } | null = null
@@ -88,7 +94,8 @@ export class ExercisePlayer {
   ) {
     this.library = new Library(options.data.replace(/\/$/, ''))
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+    // Phones draw at 1.5× instead of 2×: about 44% fewer pixels, hardly visible on a small screen.
+    this.renderer.setPixelRatio(Math.min(matchMedia('(pointer: coarse)').matches ? 1.5 : 2, devicePixelRatio))
     this.setColors(options.accent ?? 0xff5a4e, options.background ?? null)
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c3cf, 1.5))
     for (const [strength, ...at] of [[2.1, -2.5, 5, 3.5], [0.9, 2, 2, -3], [0.5, 1, 0, 2]]) {
@@ -102,7 +109,9 @@ export class ExercisePlayer {
     this.controls.addEventListener('start', () => {
       this.move = null
       this.controls.autoRotate = false
+      this.dragging = true
     })
+    this.controls.addEventListener('end', () => (this.dragging = false))
     this.controls.addEventListener('change', () => this.wake())
     this.size = new ResizeObserver(() => this.resize())
     this.size.observe(canvas)
@@ -367,7 +376,19 @@ export class ExercisePlayer {
   }
 
   private wake() {
+    if (this.held) return
     this.raf ||= requestAnimationFrame((time) => this.tick(time))
+  }
+
+  /** Stops drawing while the view is covered, and goes on where it was when it is uncovered. */
+  hold(covered: boolean) {
+    if (covered === this.held) return
+    this.held = covered
+    if (covered) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+      this.last = 0
+    } else this.wake()
   }
 
   private tick(time: number) {
@@ -409,7 +430,13 @@ export class ExercisePlayer {
       if (stale) this.draw()
       if (this.running && !this.mistake && !this.move) this.controls.update(dt)
     }
-    this.renderer.render(this.scene, this.camera)
+    // While it plays on its own, at most 30 pictures a second: the clips have 30 frames a second, and a 60 or 120 Hz
+    // screen would otherwise draw the same body two to four times. Turning it by hand is drawn at every refresh.
+    const throttled = this.running && !this.dragging && !this.move && !this.change && time - this.drawnAt < 1000 / 30 - 4
+    if (!throttled) {
+      this.renderer.render(this.scene, this.camera)
+      this.drawnAt = time
+    }
     if (this.loaded && (this.running || this.change || this.move)) this.wake()
     else this.last = 0
   }
