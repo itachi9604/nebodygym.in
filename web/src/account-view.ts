@@ -78,8 +78,33 @@ function field(label: string, name: string, type: string, autocomplete: string, 
   // Tells password managers what to fill and what to offer to save.
   input.setAttribute('autocomplete', autocomplete)
   const wrap = document.createElement('label')
-  wrap.append(label, input)
+  wrap.append(label, type === 'password' ? withEye(input) : input)
   return wrap
+}
+
+const EYE =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+const EYE_OFF =
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.5M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></svg>'
+
+/** A password field with an eye button, so what was typed can be checked. Each new window starts hidden. */
+function withEye(input: HTMLInputElement) {
+  const box = document.createElement('div')
+  box.className = 'password'
+  const eye = document.createElement('button')
+  eye.type = 'button'
+  const show = (visible: boolean) => {
+    input.type = visible ? 'text' : 'password'
+    eye.innerHTML = visible ? EYE_OFF : EYE
+    eye.setAttribute('aria-label', visible ? 'Hide password' : 'Show password')
+    eye.setAttribute('aria-pressed', String(visible))
+  }
+  // A click on the eye must not take the cursor out of the field.
+  eye.onmousedown = (event) => event.preventDefault()
+  eye.onclick = () => show(input.type === 'password')
+  show(false)
+  box.append(input, eye)
+  return box
 }
 
 /** A form that shows the server's answer as a readable error, and disables itself while it waits. */

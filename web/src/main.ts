@@ -25,6 +25,10 @@ interface Exercise {
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const PAUSE_ICON =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>'
+const PLAY_ICON =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.8v14.4a1 1 0 0 0 1.5.86l11.2-7.2a1 1 0 0 0 0-1.72L9.5 3.94A1 1 0 0 0 8 4.8Z"/></svg>'
 const time = $<HTMLInputElement>('time')
 const search = $<HTMLInputElement>('search')
 const filter = $<HTMLSelectElement>('muscle')
@@ -93,7 +97,15 @@ function press() {
   for (const b of document.querySelectorAll<HTMLElement>('[data-sex]')) {
     b.setAttribute('aria-pressed', String(b.dataset.sex === sex))
   }
-  $('play').textContent = player.playing ? 'Pause' : 'Play'
+  const playing = player.playing
+  const play = $('play')
+  // The icon shows what a tap does: pause while it plays, play while it is paused.
+  if (play.dataset.state !== String(playing)) {
+    play.dataset.state = String(playing)
+    play.innerHTML = playing ? PAUSE_ICON : PLAY_ICON
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Play')
+    play.title = playing ? 'Pause' : 'Play'
+  }
 }
 
 async function open() {

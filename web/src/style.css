@@ -296,6 +296,35 @@ button:hover {
   outline: 2px solid var(--ink);
   outline-offset: 0;
 }
+/* A password field with its eye button inside, on the right. */
+#account .password {
+  position: relative;
+  display: grid;
+}
+#account .password input {
+  padding-right: 48px;
+}
+#account .password button {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--quiet);
+  transform: translateY(-50%);
+}
+#account .password button:hover {
+  color: var(--ink);
+}
+#account .password button[aria-pressed='true'] {
+  color: var(--ink);
+}
 #account p {
   color: var(--quiet);
   font-size: 13px;
@@ -883,8 +912,18 @@ main {
   background: var(--panel);
   box-shadow: var(--soft);
 }
+/* Play and pause as an icon, filled so it reads as the main control. */
 #play {
-  width: 84px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  padding: 0;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+}
+#play:hover {
+  background: #2c3846;
 }
 #time {
   flex: 1;
@@ -1057,8 +1096,7 @@ main {
     display: none;
   }
   #play {
-    width: 74px;
-    padding: 0;
+    width: 48px;
   }
   #muscles {
     flex-wrap: nowrap;
