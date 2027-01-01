@@ -7,6 +7,15 @@
 
 const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isWeight = (v) => typeof v === 'number' && v > 0 && v < 1000
+const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+const isMyPlan = (v) =>
+  isPlainObject(v) &&
+  Object.keys(v).every((k) => k === 'name' || k === 'days') &&
+  typeof v.name === 'string' &&
+  v.name.trim().length > 0 &&
+  v.name.length <= 40 &&
+  isPlainObject(v.days) &&
+  Object.entries(v.days).every(([day, ids]) => WEEKDAYS.has(day) && Array.isArray(ids) && ids.length <= 40 && ids.every((id) => typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id)))
 /** The kinds of keys the app syncs, and what their values may look like. Anything else is dropped. */
 const KINDS = [
   // Exercises done on a day.
@@ -20,6 +29,8 @@ const KINDS = [
   // Settings.
   [/^set:place$/, (v) => v === 'gym' || v === 'home' || v === 'office'],
   [/^set:sex$/, (v) => v === 'male' || v === 'female'],
+  // The user's own week plan: a name, and for each day of the week the exercises in order.
+  [/^plan:my-[a-z0-9]{1,36}$/, isMyPlan],
 ]
 
 

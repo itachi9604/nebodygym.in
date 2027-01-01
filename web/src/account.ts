@@ -5,6 +5,8 @@
 // The server keeps, for each item, the newest version, and a deleted item stays deleted (v: null).
 // Settings like the place and the body are not synced: a phone at the gym and a laptop at work may differ.
 
+import { cleanPlan, myPlans, writeMyPlans } from './my-plans'
+import type { MyPlan } from './plan'
 import { CHANGED, SYNCED } from './changes'
 import { favourites, writeFavourites } from './favourites'
 import { readBody, readLog, readWeights, writeBody, writeLog, writeWeights, type BodyWeights, type Log, type Weights } from './progress'
@@ -14,7 +16,7 @@ const SESSION = 'account'
 const ITEMS = 'syncItems'
 const LAST = 'syncedAt'
 
-type Value = string[] | Record<string, number> | number | true | string
+type Value = string[] | Record<string, number> | number | true | string | MyPlan
 interface Item {
   t: number
   v: Value | null
@@ -111,6 +113,7 @@ function localValues(): Record<string, Value> {
   // The body, once chosen by hand. Not before, so a new device does not overwrite the account's choice.
   const sex = localStorage.getItem('sexChoice')
   if (sex === 'male' || sex === 'female') values['set:sex'] = sex
+  for (const [id, plan] of Object.entries(myPlans())) values[`plan:${id}`] = plan
   return values
 }
 
@@ -165,6 +168,7 @@ function apply(items: Items) {
   const weights: Weights = {}
   const body: BodyWeights = {}
   const favs: string[] = []
+  const plans: Record<string, MyPlan> = {}
   for (const [key, { v }] of Object.entries(items)) {
     if (v === null) continue
     const [kind, rest] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
@@ -172,6 +176,7 @@ function apply(items: Items) {
     else if (kind === 'w' && typeof v === 'object' && !Array.isArray(v)) weights[rest] = v as Record<string, number>
     else if (kind === 'b' && typeof v === 'number') body[rest] = v
     else if (kind === 'fav' && v === true) favs.push(rest)
+    else if (kind === 'plan' && cleanPlan(v)) plans[rest] = cleanPlan(v)!
     else if (key === 'set:sex' && (v === 'male' || v === 'female') && localStorage.getItem('sexChoice') !== v) {
       localStorage.setItem('sexChoice', v)
       localStorage.setItem('sex', v)
@@ -184,6 +189,7 @@ function apply(items: Items) {
   if (!same(readBody(), body)) writeBody(body)
   const nextFavs = [...order, ...favs.filter((id) => !order.includes(id))]
   if (!same(favourites(), nextFavs)) writeFavourites(nextFavs)
+  if (!same(myPlans(), plans)) writeMyPlans(plans)
 }
 
 // ---- Syncing ----
@@ -251,6 +257,11 @@ interface SignedIn {
 
 function start(result: SignedIn) {
   keepSession({ token: result.token, username: result.username })
+  // Signing in only adds. Deletions made on this device while signed out (Clear history, or an account that
+  // was here before) stay on this device: without this they would be newer than the account's data and wipe it.
+  const items = readItems()
+  for (const [key, item] of Object.entries(items)) if (item.v === null) delete items[key]
+  writeItems(items)
   // What is on this device joins the account: nothing is lost on either side. The first sync runs in the
   // background, so the window can close at once; the account box shows "Syncing…" meanwhile.
   void syncNow()

@@ -3,7 +3,9 @@ import { LEVELS, levelOf, type Level } from './levels'
 import { registerWorker } from './offline'
 import { favourites, isFavourite, toggleFavourite } from './favourites'
 import { DESK_BREAK, PLACES, PLACE_NAMES, fits, type Place } from './places'
-import { PLANS, dayName, dayOn, dayTitle, daysLeft, groupsOf, nextDay, pickPlan, planById, type Day } from './plan'
+import { PLANS, dayName, dayOn, dayTitle, daysLeft, fromMyPlan, groupsOf, nextDay, pickPlan, type Day, type Plan } from './plan'
+import { myPlans } from './my-plans'
+import { initEditor, openEditor } from './plan-editor'
 import { session, syncNow, syncState } from './account'
 import { bodyChoice, open as openAccount, renderSyncBox, syncLine } from './account-view'
 import { applyBackup, exportBackup, readBackup } from './backup'
@@ -49,8 +51,11 @@ let mistake: Mistake | null = null
 let wrong = false
 /** Where the workout happens. Remembered on this device. */
 let place: Place = PLACES.find((p) => p === localStorage.getItem('place')) ?? 'gym'
+/** The built-in plans and the user's own. */
+const allPlans = (): Plan[] => [...PLANS, ...Object.entries(myPlans()).map(([id, mine]) => fromMyPlan(id, mine))]
+const findPlan = (id: string | null) => allPlans().find((p) => p.id === id) ?? PLANS[0]
 /** The week plan. Remembered on this device. */
-let plan = planById(localStorage.getItem('plan'))
+let plan = findPlan(localStorage.getItem('plan'))
 // The level is remembered on this device too.
 level.value = LEVELS.find((l) => l === localStorage.getItem('level')) ?? ''
 /** The last exercises opened, newest first. */
@@ -132,9 +137,12 @@ async function open() {
     showHome(false)
     localStorage.setItem(RECENT, JSON.stringify([id, ...recent().filter((r) => r !== id)].slice(0, 12)))
   }
-  // An address with a body wins, for shared links; without one, the last choice on this device.
-  if (body === 'female' || body === 'male') sex = body
+  // The body in the address wins only on the first open, for shared links. After that the chosen body wins,
+  // also over an older address that Back or Forward returns to, and the address is corrected to match.
+  if (!opened && (body === 'female' || body === 'male')) sex = body
+  opened = true
   localStorage.setItem('sex', sex)
+  if (id === next.id && body !== sex) history.replaceState(null, '', `#${id}/${sex}`)
   current = next
   muscle = 0
   mistake = null
@@ -167,6 +175,8 @@ async function open() {
 }
 
 let loadingTimer = 0
+/** Whether an exercise was opened yet on this page. */
+let opened = false
 
 function go(id: string) {
   location.hash = `${id}/${sex}`
@@ -257,7 +267,8 @@ function list() {
   }
   if (day.value) {
     // The plan is picked before searching, so that searching does not change it.
-    const groups = pickPlan(plan, upToLevel(here()), level.value, place === 'home').get(day.value) ?? []
+    const chosen = plan.days.find((d) => d.id === day.value)
+    const groups = chosen ? planDay(chosen) : []
     for (const { group, exercises: picked } of groups) {
       if (filter.value && filter.value !== group.label) continue
       if (!picked.length) {
@@ -593,7 +604,15 @@ progress.onclick = (event) => {
   if (event.target === progress) progress.close()
 }
 $('clear').onclick = () => {
-  if (!confirm('Delete your whole training history on this device?')) return
+  const signedIn = Boolean(session())
+  if (
+    !confirm(
+      signedIn
+        ? 'Delete your whole training history? You are signed in, so it is also deleted from your account and your other devices.'
+        : 'Delete your whole training history on this device? Your account, if you have one, keeps its own copy.',
+    )
+  )
+    return
   clearLog()
   marks()
 }
@@ -642,6 +661,7 @@ $<HTMLInputElement>('import-file').onchange = async (event) => {
 addEventListener(SYNCED, () => {
   renderSyncBox()
   corner()
+  if (exercises.length) refreshPlan()
   // The body chosen on another device.
   const synced = localStorage.getItem('sexChoice')
   if (synced === 'male' || synced === 'female') showSex(synced)
@@ -724,35 +744,18 @@ function showSex(next: Sex) {
     localStorage.setItem('sex', sex)
     return press()
   }
+  sex = next
   history.replaceState(null, '', `#${current.id}/${next}`)
   void open()
 }
 bodyChoice.get = () => sex
 bodyChoice.set = chooseSex
 
-/** Top right of the player: signed in, a Home button; signed out, a menu with the body and Home. */
-const cornerMenu = $('corner-menu')
-const cornerPop = $('corner-pop')
+/** Top right of the player: signed out, the body switch with Home below it; signed in, only Home (the body is in the Account window). */
 function corner() {
-  const signedIn = Boolean(session())
-  $('corner-home').hidden = !signedIn
-  cornerMenu.hidden = signedIn
-  if (signedIn) popup(false)
+  $('sex').hidden = Boolean(session())
 }
-function popup(show: boolean) {
-  cornerPop.hidden = !show
-  cornerMenu.setAttribute('aria-expanded', String(show))
-}
-cornerMenu.onclick = () => popup(cornerPop.hasAttribute('hidden'))
-document.addEventListener('click', (event) => {
-  if (!cornerPop.hidden && !(event.target as HTMLElement).closest('#corner')) popup(false)
-})
-const goHome = () => {
-  popup(false)
-  $('logo').click()
-}
-$('corner-home').onclick = goHome
-$('pop-home').onclick = goHome
+$('corner-home').onclick = () => $('logo').click()
 corner()
 for (const b of document.querySelectorAll<HTMLElement>('[data-form]')) {
   // A second click on the good form goes back to the whole body.
@@ -777,7 +780,6 @@ $('scrim').onclick = () => menu(false)
 phone.addEventListener('change', () => menu(false))
 addEventListener('hashchange', open)
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !cornerPop.hidden) return popup(false)
   if (e.key === 'Escape' && document.body.classList.contains('menu')) return menu(false)
   if (e.target !== document.body) return
   if (e.key === ' ') {
@@ -811,8 +813,23 @@ const byIds = (ids: string[]) => ids.map((id) => exercises.find((e) => e.id === 
 
 /** Today's exercises of the plan at the chosen place and level. */
 function todays(d: Day | undefined) {
-  if (!d) return []
-  return (pickPlan(plan, upToLevel(here()), level.value, place === 'home').get(d.id) ?? []).flatMap((g) => g.exercises)
+  return d ? planDay(d).flatMap((g) => g.exercises) : []
+}
+
+/** The exercises of a day: the user's own as they chose them, anywhere; a built-in plan's for the place and level. */
+function planDay(d: Day) {
+  if (d.exercises) return [{ group: d.groups[0], exercises: byIds(d.exercises) }]
+  return pickPlan(plan, upToLevel(here()), level.value, place === 'home').get(d.id) ?? []
+}
+
+/** Picks up a change to the plan made here or on another device, or its deletion. */
+function refreshPlan() {
+  const fresh = findPlan(plan.id)
+  if (JSON.stringify(fresh) === JSON.stringify(plan)) return
+  plan = fresh
+  days()
+  muscles()
+  list()
 }
 
 /** Draws the start screen, when it is open. */
@@ -835,7 +852,8 @@ function home() {
     plan,
     office: place === 'office',
     today,
-    todayTitle: today ? dayTitle(today, place === 'home') : '',
+    // The user's own plan goes by its name ("Leg day today"); a built-in one by the day's muscles.
+    todayTitle: today ? (plan.custom ? plan.name : dayTitle(today, place === 'home')) : '',
     todayCount: picked.length,
     todayDone: picked.filter((e) => doneToday(e.id)).length,
     next: nextDay(plan),
@@ -885,26 +903,41 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-level]')) {
   }
 }
 
+function choosePlan(p: Plan) {
+  plan = p
+  localStorage.setItem('plan', p.id)
+  days()
+  muscles()
+  list()
+  home()
+}
+
 function plans() {
   const icon = $('plan-row').querySelector('.ico')!.innerHTML
   $('plans').replaceChildren(
-    ...PLANS.map((p) => {
+    ...allPlans().map((p) => {
       const b = el('button', { type: 'button', className: 'plan' })
-      b.setAttribute('aria-pressed', String(p === plan))
+      b.setAttribute('aria-pressed', String(p.id === plan.id))
       const text = el('span')
       text.append(el('b', { textContent: p.name }), el('small', { textContent: `${p.days.length} days per week · ${p.about}` }))
-      b.append(Object.assign(el('span', { className: 'ico' }), { innerHTML: icon }), text, el('i', { textContent: p === plan ? '✓' : '›' }))
+      b.append(Object.assign(el('span', { className: 'ico' }), { innerHTML: icon }), text, el('i', { textContent: p.id === plan.id ? '✓' : '›' }))
       b.onclick = () => {
-        plan = p
-        localStorage.setItem('plan', p.id)
-        days()
-        muscles()
-        list()
         plansDialog.close()
-        home()
+        choosePlan(p)
       }
       const item = el('li')
       item.append(b)
+      // The user's own plans can be changed.
+      if (p.custom) {
+        const edit = el('button', { type: 'button', className: 'edit', textContent: '✎' })
+        edit.setAttribute('aria-label', `Edit ${p.name}`)
+        edit.title = 'Edit'
+        edit.onclick = () => {
+          plansDialog.close()
+          openEditor(p.id)
+        }
+        item.append(edit)
+      }
       return item
     }),
   )
@@ -922,6 +955,18 @@ function show3d(id: string) {
   if (location.hash === `#${id}/${sex}`) showHome(false)
   else go(id)
 }
+
+$('new-plan').onclick = () => {
+  plansDialog.close()
+  openEditor()
+}
+initEditor({
+  exercises: () => exercises,
+  saved: (id) => choosePlan(findPlan(id)),
+  deleted: (id) => {
+    if (plan.id === id) choosePlan(PLANS[0])
+  },
+})
 
 initHome({
   open: show3d,
@@ -946,7 +991,10 @@ $('logo').onclick = () => {
   showHome(true)
 }
 // Any saved change (done, weight, favourite) or a closed account window shows on the start screen.
-addEventListener(CHANGED, home)
+addEventListener(CHANGED, () => {
+  refreshPlan()
+  home()
+})
 $('account').addEventListener('close', () => {
   corner()
   home()

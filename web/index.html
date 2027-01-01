@@ -128,17 +128,11 @@
           <div id="muscles" class="chips" role="group" aria-label="Working muscles"></div>
         </div>
         <div id="corner">
-          <button id="corner-home" class="round" aria-label="Start screen" title="Start screen" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></button>
-          <button id="corner-menu" class="round" aria-label="Body and start screen" title="More" aria-expanded="false" aria-controls="corner-pop">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
-          </button>
-          <div id="corner-pop" hidden>
-            <p class="field-label">Body</p>
-            <div id="sex" class="pair" role="group" aria-label="Body">
-              <button data-sex="male">Male</button><button data-sex="female">Female</button>
-            </div>
-            <button id="pop-home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Start screen</button>
+          <div id="sex" class="pair" role="group" aria-label="Body">
+            <button data-sex="male">Male</button><button data-sex="female">Female</button>
           </div>
+          <button id="corner-home" class="round" aria-label="Start screen" title="Start screen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></button>
+        </div>
         </div>
       </div>
       <p id="message" role="alert" hidden></p>
@@ -265,6 +259,26 @@
         <button class="x" data-close aria-label="Close">✕</button>
       </header>
       <ul id="plans"></ul>
+      <button id="new-plan" class="wide">+ Create your own plan</button>
+    </dialog>
+    <dialog id="editor-dialog" class="small-dialog" aria-labelledby="editor-title">
+      <header>
+        <h2 id="editor-title" tabindex="-1" autofocus>Create your own plan</h2>
+        <button class="x" data-close aria-label="Close">✕</button>
+      </header>
+      <label class="field-label" for="editor-name">Name</label>
+      <input id="editor-name" maxlength="40" placeholder="For example: Leg day" autocomplete="off" />
+      <p class="field-label">Days</p>
+      <div id="editor-week" role="tablist" aria-label="Day of the week"></div>
+      <p id="editor-day"></p>
+      <ol id="editor-list"></ol>
+      <input id="editor-search" type="search" placeholder="Add an exercise" aria-label="Add an exercise" autocomplete="off" enterkeyhint="search" />
+      <ul id="editor-results" aria-label="Exercises to add"></ul>
+      <p id="editor-error" role="alert" hidden></p>
+      <div class="pair-buttons">
+        <button id="editor-delete" type="button">Delete plan</button>
+        <button id="editor-save" type="button" class="primary">Save plan</button>
+      </div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

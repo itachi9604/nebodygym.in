@@ -74,24 +74,39 @@ type Body = 'male' | 'female'
 export const bodyChoice: { get: () => Body; set: (sex: Body) => void } = { get: () => 'male', set: () => {} }
 
 /** Male and female, as two buttons, for the account window. */
-function bodyPicker() {
+/**
+ * Male and female, as two buttons. In the Account window a tap applies at once; in the sign-up form
+ * (`field` set) the choice goes into a hidden field and applies when the account is created.
+ */
+function bodyPicker(field = false) {
   const pair = el('div', { className: 'pair' })
   pair.setAttribute('role', 'group')
   pair.setAttribute('aria-label', 'Body')
+  const input = document.createElement('input')
+  input.type = 'hidden'
+  input.name = 'body'
+  input.value = bodyChoice.get()
   const draw = () => {
     pair.replaceChildren(
       ...(['male', 'female'] as const).map((sex) => {
         const b = button(sex === 'male' ? 'Male' : 'Female', () => {
-          bodyChoice.set(sex)
+          if (field) input.value = sex
+          else bodyChoice.set(sex)
           draw()
         })
-        b.setAttribute('aria-pressed', String(bodyChoice.get() === sex))
+        b.setAttribute('aria-pressed', String((field ? input.value : bodyChoice.get()) === sex))
         return b
       }),
     )
   }
   draw()
-  return el('div', { className: 'body-choice' }, el('span', { textContent: 'Body' }), pair)
+  const box = document.createElement('div')
+  box.className = 'body-choice'
+  const label = document.createElement('span')
+  label.textContent = 'Body'
+  box.append(label, pair)
+  if (field) box.append(input)
+  return box
 }
 
 type View = 'login' | 'signup' | 'recover' | 'manage' | 'password' | 'delete'
@@ -216,10 +231,13 @@ function show(view: View) {
         [
           field('Username', 'username', 'text', 'username', { autocapitalize: 'none', spellcheck: false, minLength: 3, maxLength: 32, pattern: '[A-Za-z0-9._\\-]{3,32}', title: '3 to 32 letters, numbers, dots, dashes or underscores' }),
           field('Password', 'password', 'password', 'new-password', { minLength: 8 }),
+          bodyPicker(true),
         ],
         'Create account',
         async (data) => {
           const result = await signUp(value(data, 'username').trim(), value(data, 'password'))
+          const body = value(data, 'body')
+          if (body === 'male' || body === 'female') bodyChoice.set(body)
           showCode(result.recovery!, 'Account created')
         },
         el('p', { textContent: 'At least 8 characters. Your progress on this device becomes part of the account. Synced to the nebodygym.in server; see the privacy page.' }),

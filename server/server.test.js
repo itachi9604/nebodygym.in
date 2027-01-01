@@ -157,6 +157,26 @@ describe('sync', () => {
     )
     assert.deepEqual(merge({ k: { t: 2, v: 1 } }, { k: { t: 2, v: 2 } }), { k: { t: 2, v: 2 } })
   })
+
+  test('own week plans are kept when they look right', () => {
+    const good = { name: 'Leg day', days: { mon: ['barbell-squat', 'lunge'], thu: ['push-up'] } }
+    assert.deepEqual(
+      clean(
+        {
+          'plan:my-abc1': { t: 5, v: good },
+          'plan:my-gone': { t: 5, v: null },
+          'plan:bad': { t: 5, v: good },
+          'plan:my-a2': { t: 5, v: { name: '', days: {} } },
+          'plan:my-a3': { t: 5, v: { name: 'x', days: { someday: ['push-up'] } } },
+          'plan:my-a4': { t: 5, v: { name: 'x', days: { mon: ['<b>'] } } },
+          'plan:my-a5': { t: 5, v: { name: 'x', days: {}, extra: 1 } },
+          'plan:my-a6': { t: 5, v: { name: 'x'.repeat(41), days: {} } },
+        },
+        10,
+      ),
+      { 'plan:my-abc1': { t: 5, v: good }, 'plan:my-gone': { t: 5, v: null } },
+    )
+  })
 })
 
 describe('the server only answers nebodygym.in', () => {

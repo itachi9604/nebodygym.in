@@ -16,6 +16,8 @@ export interface Day {
   groups: Group[]
   /** Other groups for a workout at home, where some muscles cannot be trained without equipment. */
   home?: Group[]
+  /** A day of the user's own plan: these exercises, in this order, at any place and level. */
+  exercises?: string[]
 }
 export interface Plan {
   id: string
@@ -23,6 +25,8 @@ export interface Plan {
   /** One line about the plan, after the days per week. */
   about: string
   days: Day[]
+  /** Made by the user. */
+  custom?: boolean
 }
 
 const PREFER: Record<string, string> = {
@@ -138,7 +142,32 @@ export const PLANS: Plan[] = [
 /** The plan with this id, or the first one. */
 export const planById = (id: string | null) => PLANS.find((p) => p.id === id) ?? PLANS[0]
 
-const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+export const WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+/** Monday first, for lists of the week. */
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+export type Weekday = (typeof WEEKDAYS)[number]
+const LABELS: Record<Weekday, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
+
+/** The user's own plan, as it is saved and synced. */
+export interface MyPlan {
+  name: string
+  days: Partial<Record<Weekday, string[]>>
+}
+
+/** Turns a saved plan into a plan like the built-in ones. Days without exercises are rest days. */
+export function fromMyPlan(id: string, mine: MyPlan): Plan {
+  const days = WEEKDAYS.filter((d) => mine.days[d]?.length).map((d): Day => {
+    const exercises = mine.days[d]!
+    return {
+      id: d,
+      label: LABELS[d],
+      title: exercises.length === 1 ? '1 exercise' : `${exercises.length} exercises`,
+      groups: [{ label: 'Your exercises', muscles: [], count: exercises.length, prefer: [] }],
+      exercises,
+    }
+  })
+  return { id, name: mine.name, about: 'Your own plan.', days, custom: true }
+}
 
 /** The day of the plan on a date, or undefined on a rest day. */
 export const dayOn = (plan: Plan, date = new Date()) => plan.days.find((d) => d.id === WEEK[date.getDay()])
@@ -195,7 +224,7 @@ export function pickPlan<T extends Pickable>(plan: Plan, pool: T[], level = '', 
   const first = <X extends Pickable>(list: X[]) => [...list].sort((a, b) => Number(a.level !== level) - Number(b.level !== level))
   const used = new Set<string>()
   const picked = new Map<string, { group: Group; exercises: T[] }[]>()
-  for (const day of plan.days) {
+  for (const day of plan.days.filter((d) => !d.exercises)) {
     picked.set(
       day.id,
       groupsOf(day, home).map((g) => {
