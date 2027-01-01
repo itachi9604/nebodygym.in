@@ -28,7 +28,7 @@ export function renderSyncBox() {
   const actions = $('sync-actions')
   const me = session()
   if (!me) {
-    status.textContent = 'Sign in to keep your progress on all your devices. Without an account it stays on this one.'
+    status.textContent = 'Sign in to keep your progress on all your devices.'
     actions.replaceChildren(button('Sign in', () => open('login'), 'primary'), button('Create account', () => open('signup')))
     return
   }

@@ -1,7 +1,7 @@
 // The window for making and changing the user's own week plan: a name, and exercises for each day of the week.
 
 import { deleteMyPlan, myPlans, newPlanId, saveMyPlan } from './my-plans'
-import { WEEK, WEEKDAYS, type Weekday } from './plan'
+import { WEEK, WEEKDAYS, type MyPlan, type Weekday } from './plan'
 
 interface Item {
   id: string
@@ -13,7 +13,7 @@ interface Editor {
   /** All exercises, to add from. */
   exercises: () => Item[]
   saved(id: string): void
-  deleted(id: string): void
+  deleted(id: string, plan: MyPlan): void
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -46,11 +46,12 @@ export function initEditor(e: Editor) {
   $('editor-search').oninput = results
   $('editor-name').oninput = () => ($('editor-error').hidden = true)
   $('editor-save').onclick = save
+  // Deleting asks nothing: a message offers Undo instead.
   $('editor-delete').onclick = () => {
-    if (!confirm(`Delete the plan “${$<HTMLInputElement>('editor-name').value.trim() || 'Untitled'}”?`)) return
+    const mine = myPlans()[planId]
     deleteMyPlan(planId)
     dialog().close()
-    editor.deleted(planId)
+    if (mine) editor.deleted(planId, mine)
   }
   dialog().onclick = (event) => {
     if (event.target === dialog() || (event.target as HTMLElement).closest('[data-close]')) dialog().close()

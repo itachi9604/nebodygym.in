@@ -190,12 +190,55 @@ button:hover {
 #fav[aria-pressed='true'] path {
   fill: currentColor;
 }
-#done {
+/* Along the bottom of the 3D view: where the user is in the workout, the next exercise, and Mark done. */
+#workbar {
   position: absolute;
-  bottom: 12px;
+  left: 16px;
   right: 16px;
+  bottom: 12px;
   z-index: 1;
-  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+#workbar > * {
+  pointer-events: auto;
+}
+#session {
+  flex: none;
+  margin-right: auto;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--soft);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#next-up {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--panel);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--soft);
+}
+#next-up::after {
+  content: ' ›';
+}
+#done {
+  flex: none;
+  min-height: 40px;
   font-size: 13px;
   font-weight: 600;
   box-shadow: var(--soft);
@@ -1091,11 +1134,12 @@ main {
   }
   #fav {
     top: 6px;
-    right: 13px;
-  }
-  #done {
-    bottom: 8px;
     right: 12px;
+  }
+  #workbar {
+    left: 12px;
+    right: 12px;
+    bottom: 8px;
   }
   #track {
     font-size: 13px;
@@ -1134,16 +1178,16 @@ main {
     gap: 6px;
   }
   #muscles button {
-    min-height: 28px;
-    padding: 0 10px;
-    font-size: 12px;
+    min-height: 32px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
   #corner .round {
-    width: 38px;
-    min-height: 38px;
+    width: 40px;
+    min-height: 40px;
   }
   #sex button {
-    min-height: 32px;
+    min-height: 34px;
     padding: 0 12px;
     font-size: 13px;
   }
@@ -1250,8 +1294,8 @@ main {
   position: relative;
   display: grid;
   place-items: center;
-  width: 42px;
-  min-height: 42px;
+  width: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
   box-shadow: var(--soft);
@@ -1411,7 +1455,7 @@ main {
   gap: 18px;
 }
 .tabs button {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 0 4px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1431,7 +1475,7 @@ main {
   gap: 6px;
 }
 .home-chips button {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 12px;
   font-size: 13px;
 }
@@ -1822,5 +1866,126 @@ main {
   }
   .home-greet h2 {
     font-size: 30px;
+  }
+}
+
+/* The message after a change, with Undo. Above everything, open windows included. */
+/* At the top, like a banner on iPhone, so it never covers the player's controls at the bottom. */
+#toast {
+  inset: calc(12px + env(safe-area-inset-top)) 0 auto 0;
+  margin: 0 auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 18px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgb(23 32 43 / 25%);
+}
+/* Only while open: a display of its own would keep it on the page after it closes. */
+#toast:popover-open {
+  display: flex;
+  animation: toast-in 0.2s ease-out;
+}
+#toast button {
+  min-height: 36px;
+  border: 0;
+  background: rgb(255 255 255 / 14%);
+  color: var(--panel);
+  font-weight: 700;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+/* The end of a workout. */
+#complete {
+  text-align: center;
+}
+#complete .burst {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 6px auto 12px;
+  border-radius: 50%;
+  background: var(--good);
+  color: var(--panel);
+  font-size: 36px;
+  font-weight: 700;
+  animation: burst 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+#complete h2 {
+  font-size: 22px;
+}
+#complete p {
+  margin: 6px 0 18px;
+  color: var(--quiet);
+}
+@keyframes burst {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #toast:popover-open,
+  #complete .burst {
+    animation: none;
+  }
+}
+/*
+ * Apple's smallest touch target is 44 by 44 points. On touch screens small buttons keep their look, but the
+ * area around them takes the tap as well.
+ */
+@media (pointer: coarse) {
+  .chips button,
+  .home-chips button,
+  .tabs button,
+  #sex button,
+  #track,
+  #favs,
+  #done,
+  #next-up,
+  #sync-actions button,
+  #account .link,
+  #month-bar button,
+  #tip button,
+  #today button,
+  #body-actions button,
+  #body-list button,
+  #backup button,
+  #clear,
+  #editor-list button,
+  #toast button {
+    position: relative;
+  }
+  .chips button::after,
+  .home-chips button::after,
+  .tabs button::after,
+  #sex button::after,
+  #track::after,
+  #favs::after,
+  #done::after,
+  #sync-actions button::after,
+  #account .link::after,
+  #month-bar button::after,
+  #tip button::after,
+  #today button::after,
+  #body-actions button::after,
+  #body-list button::after,
+  #backup button::after,
+  #clear::after,
+  #editor-list button::after,
+  #toast button::after {
+    content: '';
+    position: absolute;
+    inset: -6px -3px;
   }
 }

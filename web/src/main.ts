@@ -4,15 +4,16 @@ import { registerWorker } from './offline'
 import { favourites, isFavourite, toggleFavourite } from './favourites'
 import { DESK_BREAK, PLACES, PLACE_NAMES, fits, type Place } from './places'
 import { PLANS, dayName, dayOn, dayTitle, daysLeft, fromMyPlan, groupsOf, nextDay, pickPlan, type Day, type Plan } from './plan'
-import { myPlans } from './my-plans'
+import { myPlans, saveMyPlan } from './my-plans'
 import { initEditor, openEditor } from './plan-editor'
 import { session, syncNow, syncState } from './account'
 import { bodyChoice, open as openAccount, renderSyncBox, syncLine } from './account-view'
 import { applyBackup, exportBackup, readBackup } from './backup'
 import { CHANGED, SYNCED, notifyChange } from './changes'
 import { initHome, renderHome } from './home'
+import { toast } from './toast'
 import { drawWeightChart } from './chart'
-import { clearLog, dayDate, dayKey, daysInYear, doneToday, exercisesOn, months, readLog, setBodyWeight, setWeight, streak, toggleDone, weighIns, weightOn, yearStart } from './progress'
+import { clearLog, dayDate, dayKey, daysInYear, doneToday, exercisesOn, months, readBody, readLog, readWeights, setBodyWeight, setWeight, streak, toggleDone, weighIns, weightOn, writeBody, writeLog, writeWeights, yearStart } from './progress'
 import { ExercisePlayer, type Mistake, type Sex } from './player'
 
 interface Exercise {
@@ -313,6 +314,7 @@ function marks() {
   const done = Boolean(current && doneToday(current.id))
   doneButton.setAttribute('aria-pressed', String(done))
   doneButton.textContent = done ? '✓ Done today' : 'Mark done'
+  workbar()
   for (const a of $('list').querySelectorAll<HTMLElement>('a[data-id]')) a.classList.toggle('done', doneToday(a.dataset.id!))
   if (progress.open) report()
 }
@@ -342,8 +344,56 @@ favsButton.onclick = () => {
 
 doneButton.onclick = () => {
   if (!current) return
-  toggleDone(current.id)
+  const id = current.id
+  const done = toggleDone(id)
   marks()
+  if (!done) return
+  toast('Marked done', () => {
+    toggleDone(id)
+    marks()
+  })
+  // The last one of the workout: a moment to mark it.
+  if (workout?.ids.length && workout.ids.every(doneToday)) complete()
+}
+
+/**
+ * The workout being followed: a day of the plan, or the desk break. The exercise screen shows where the
+ * user is in it, and the next exercise once this one is done. Empty while browsing.
+ */
+let workout: { ids: string[]; title: string } | null = null
+
+function workbar() {
+  const at = workout && current ? workout.ids.indexOf(current.id) : -1
+  const box = $('session')
+  const nextUp = $<HTMLButtonElement>('next-up')
+  box.hidden = at < 0
+  nextUp.hidden = true
+  if (!workout || !current || at < 0) return
+  const ids = workout.ids
+  box.textContent = `${at + 1} of ${ids.length}`
+  box.title = `${workout.title}: ${ids.filter(doneToday).length} of ${ids.length} done`
+  // The next one not done yet, after this one and round to the start.
+  const next = [...ids.slice(at + 1), ...ids.slice(0, at)].map((id) => exercises.find((e) => e.id === id)).find((e) => e && !doneToday(e.id))
+  if (!next || !doneToday(current.id)) return
+  nextUp.hidden = false
+  nextUp.textContent = `Next: ${next.name}`
+  nextUp.setAttribute('aria-label', `Next exercise: ${next.name}`)
+  nextUp.onclick = () => go(next.id)
+}
+
+const completeDialog = $<HTMLDialogElement>('complete')
+function complete() {
+  if (!workout) return
+  const days = streak()
+  $('complete-text').textContent = `${workout.title} · ${workout.ids.length === 1 ? '1 exercise' : `${workout.ids.length} exercises`} done.${days > 1 ? ` ${days}-day streak 🔥` : ''}`
+  completeDialog.showModal()
+}
+completeDialog.onclick = (event) => {
+  if (event.target === completeDialog || (event.target as HTMLElement).closest('[data-close]')) completeDialog.close()
+}
+$('complete-home').onclick = () => {
+  completeDialog.close()
+  $('logo').click()
 }
 
 /** The day shown under the calendar, and the month the calendar shows. Both start at today when the window opens. */
@@ -396,7 +446,11 @@ function report() {
     ...Array.from({ length: 7 }, (_, i) => el('span', { textContent: new Date(monday.getTime() + i * 864e5).toLocaleDateString(undefined, { weekday: 'narrow' }) })),
   )
   const blanks = (first.getDay() + 6) % 7
-  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  // This month ends with the week of today: the weeks still to come would only be empty.
+  const now = new Date()
+  const thisMonth = first.getFullYear() === now.getFullYear() && first.getMonth() === now.getMonth()
+  const monthLength = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const length = thisMonth ? Math.min(monthLength, now.getDate() + 6 - ((blanks + now.getDate() - 1) % 7)) : monthLength
   const from = yearStart()
   const cells: HTMLElement[] = Array.from({ length: blanks }, () => el('span'))
   for (let d = 1; d <= length; d++) {
@@ -419,12 +473,20 @@ function report() {
   $('day-title').textContent = picked === today ? 'Today' : longDate(picked)
   const items = exercisesOn(picked).map((id) => {
     const item = el('li')
-    const undo = el('button', { textContent: picked === today ? 'Undo' : 'Remove' })
-    undo.onclick = () => {
-      toggleDone(id, picked)
-      marks()
-    }
     const name = exercises.find((e) => e.id === id)?.name ?? id
+    const undo = el('button', { textContent: 'Remove' })
+    undo.setAttribute('aria-label', `Remove ${name}`)
+    undo.onclick = () => {
+      const day = picked
+      const kg = weightOn(id, day)
+      toggleDone(id, day)
+      marks()
+      toast(`Removed ${name}`, () => {
+        toggleDone(id, day)
+        if (kg !== undefined) setWeight(id, kg, day)
+        marks()
+      })
+    }
     const kg = weightOn(id, picked)
     const weight = el('button', { className: kg === undefined ? 'weight' : 'weight set', textContent: kg === undefined ? 'Weight' : `${kg} kg` })
     weight.setAttribute('aria-label', kg === undefined ? `Add weight for ${name}` : `Weight for ${name}: ${kg} kg. Change`)
@@ -460,8 +522,13 @@ function bodyReport() {
     const remove = el('button', { textContent: 'Remove' })
     remove.setAttribute('aria-label', `Remove the weight of ${longDate(picked)}, ${chosen.kg} kg`)
     remove.onclick = () => {
-      setBodyWeight(null, picked)
+      const day = picked
+      setBodyWeight(null, day)
       bodyReport()
+      toast(`Removed ${chosen.kg} kg`, () => {
+        setBodyWeight(chosen.kg, day)
+        bodyReport()
+      })
     }
     row.append(el('span', { textContent: picked === today ? 'Today' : shortDay(picked) }), el('strong', { textContent: `${chosen.kg} kg` }), remove)
   } else if (picked !== today) {
@@ -568,12 +635,21 @@ $('kg-save').onclick = () => {
   else setWeight(weighing, kg > 0 ? kg : null, weighingDay)
   pad.close()
   report()
+  if (kg > 0) toast(`Saved · ${kg} kg`)
 }
 $('kg-remove').onclick = () => {
-  if (padFor === 'body') setBodyWeight(null, weighingDay)
-  else setWeight(weighing, null, weighingDay)
+  const [kind, id, day] = [padFor, weighing, weighingDay]
+  const before = kind === 'body' ? readBody()[day] : weightOn(id, day)
+  if (kind === 'body') setBodyWeight(null, day)
+  else setWeight(id, null, day)
   pad.close()
   report()
+  if (before !== undefined)
+    toast(`Removed ${before} kg`, () => {
+      if (kind === 'body') setBodyWeight(before, day)
+      else setWeight(id, before, day)
+      report()
+    })
 }
 $('keypad-close').onclick = () => pad.close()
 pad.onclick = (event) => {
@@ -613,8 +689,15 @@ $('clear').onclick = () => {
     )
   )
     return
+  const saved = { log: readLog(), weights: readWeights(), body: readBody() }
   clearLog()
   marks()
+  toast('History cleared', () => {
+    writeLog(saved.log)
+    writeWeights(saved.weights)
+    writeBody(saved.body)
+    marks()
+  })
 }
 
 /** Saves the backup file. On a phone the share sheet offers Files, iCloud Drive or a message; elsewhere it downloads. */
@@ -718,6 +801,10 @@ level.onchange = day.onchange = () => {
   localStorage.setItem('level', level.value)
   muscles()
   list()
+  // Choosing a day in the menu follows that day as a workout; "All exercises" is browsing.
+  const chosen = plan.days.find((d) => d.id === day.value)
+  workout = chosen ? { ids: todays(chosen).map((e) => e.id), title: plan.custom ? plan.name : dayTitle(chosen, place === 'home') } : null
+  marks()
   home()
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-place]')) {
@@ -871,11 +958,15 @@ function startDay(d: Day | undefined) {
   day.value = place === 'office' || !d ? '' : d.id
   muscles()
   list()
-  const next = shown.find((e) => !doneToday(e.id)) ?? shown[0]
+  workout = place === 'office' || !d ? { ids: DESK_BREAK.slice(), title: 'Desk break' } : { ids: todays(d).map((e) => e.id), title: plan.custom ? plan.name : dayTitle(d, place === 'home') }
+  if (place !== 'office' && !d) workout = null
+  const next = (workout ? byIds(workout.ids) : shown).find((e) => !doneToday(e.id)) ?? shown[0]
   if (next) show3d(next.id)
+  marks()
 }
 
 function explore(options: { search?: string; favourites?: boolean } = {}) {
+  workout = null
   showFavourites(Boolean(options.favourites))
   search.value = options.search ?? ''
   filter.value = ''
@@ -962,9 +1053,18 @@ $('new-plan').onclick = () => {
 }
 initEditor({
   exercises: () => exercises,
-  saved: (id) => choosePlan(findPlan(id)),
-  deleted: (id) => {
-    if (plan.id === id) choosePlan(PLANS[0])
+  saved: (id) => {
+    choosePlan(findPlan(id))
+    toast('Plan saved')
+  },
+  deleted: (id, mine) => {
+    // The saved choice: the plan in use has already fallen back to the first one when the deletion was noticed.
+    const wasChosen = localStorage.getItem('plan') === id
+    if (wasChosen) choosePlan(PLANS[0])
+    toast(`Deleted ${mine.name}`, () => {
+      saveMyPlan(id, mine)
+      if (wasChosen) choosePlan(findPlan(id))
+    })
   },
 })
 
